@@ -1,6 +1,8 @@
 package com.example.ui.detail
 
 import android.content.Intent
+import android.app.KeyguardManager
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -48,6 +50,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import com.example.ui.settings.ApiKeySettingsDialog
 import androidx.compose.material.icons.filled.Pause
@@ -80,8 +84,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +100,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -228,6 +237,88 @@ private fun SubtitleTrackCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun ProtectedNoteScreen(
+    errorMessage: String?,
+    onUnlock: () -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(StitchBackground)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        containerColor = StitchBackground,
+        topBar = {
+            TopAppBar(
+                title = { Text("Protected note", color = StitchTextPrimary) },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = StitchTextPrimary
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = StitchBackground)
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = null,
+                tint = StitchCyan,
+                modifier = Modifier.size(56.dp)
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = "This note is protected",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = StitchTextPrimary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Authenticate with fingerprint, face unlock, or your device PIN to view it.",
+                fontSize = 14.sp,
+                color = StitchTextSecondary
+            )
+            errorMessage?.let { message ->
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = message,
+                    fontSize = 13.sp,
+                    color = StitchRed
+                )
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            Button(
+                onClick = onUnlock,
+                colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LockOpen,
+                    contentDescription = null,
+                    tint = Color.White
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Unlock note", color = Color.White)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun NoteDetailScreen(
     viewModel: NoteDetailViewModel,
     onNavigateBack: () -> Unit,
@@ -252,6 +343,64 @@ fun NoteDetailScreen(
 
     val note = uiState.note
 
+    var isAuthenticated by remember(note?.id) { mutableStateOf(false) }
+    var authenticationError by remember(note?.id) { mutableStateOf<String?>(null) }
+
+    val authenticate: () -> Unit = {
+        val activity = context as? FragmentActivity
+        if (activity == null) {
+            authenticationError = "Authentication is unavailable on this screen."
+        } else {
+            val biometricManager = BiometricManager.from(context)
+            val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            val keyguardManager = context.getSystemService(KeyguardManager::class.java)
+            val canAuthenticate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                biometricManager.canAuthenticate(authenticators) == BiometricManager.BIOMETRIC_SUCCESS
+            } else {
+                keyguardManager?.isDeviceSecure == true ||
+                    biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                    BiometricManager.BIOMETRIC_SUCCESS
+            }
+
+            if (!canAuthenticate) {
+                authenticationError = "Set up fingerprint, face unlock, or a screen lock to open this note."
+            } else {
+                val prompt = BiometricPrompt(
+                    activity,
+                    ContextCompat.getMainExecutor(context),
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                            isAuthenticated = true
+                            authenticationError = null
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                            authenticationError = errString.toString()
+                        }
+
+                        override fun onAuthenticationFailed() {
+                            authenticationError = "Authentication failed. Try again."
+                        }
+                    }
+                )
+                val promptInfoBuilder = BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("Unlock protected note")
+                    .setSubtitle("Authenticate to view this confidential note")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    promptInfoBuilder.setAllowedAuthenticators(authenticators)
+                } else {
+                    promptInfoBuilder.setDeviceCredentialAllowed(true)
+                }
+                prompt.authenticate(promptInfoBuilder.build())
+            }
+        }
+    }
+
+    LaunchedEffect(note?.id, note?.isLocked) {
+        if (note?.isLocked == true && !isAuthenticated) authenticate()
+    }
+
     androidx.activity.compose.BackHandler {
         com.example.data.audio.GlobalAudioPlayer.stopAndRelease()
         onNavigateBack()
@@ -261,6 +410,15 @@ fun NoteDetailScreen(
         onDispose {
             com.example.data.audio.GlobalAudioPlayer.stopAndRelease()
         }
+    }
+
+    if (note?.isLocked == true && !isAuthenticated) {
+        ProtectedNoteScreen(
+            errorMessage = authenticationError,
+            onUnlock = authenticate,
+            onNavigateBack = onNavigateBack
+        )
+        return
     }
 
     Scaffold(
@@ -466,6 +624,36 @@ fun NoteDetailScreen(
                     lineHeight = 34.sp
                 )
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            if (!note.isLocked) isAuthenticated = true
+                            viewModel.setNoteLocked(!note.isLocked) {
+                                if (!note.isLocked) onNavigateBack()
+                            }
+                        },
+                        modifier = Modifier.testTag("lock_note_button")
+                    ) {
+                        Icon(
+                            imageVector = if (note.isLocked) {
+                                Icons.Default.LockOpen
+                            } else {
+                                Icons.Default.Lock
+                            },
+                            contentDescription = null,
+                            tint = StitchCyan
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (note.isLocked) "Turn off protection" else "Protect this note",
+                            color = StitchCyan
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(18.dp))
 
                 if (uiState.subtitlePosition == "top" && uiState.subtitleCues.isNotEmpty()) {
@@ -620,6 +808,14 @@ fun NoteDetailScreen(
                 ExportNoteCard(onOpenExport = { showExportBottomSheet = true })
 
                 uiState.transcriptEditError?.let { message ->
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = StitchRed,
+                        fontSize = 12.sp
+                    )
+                }
+                uiState.lockError?.let { message ->
                     Text(
                         text = message,
                         modifier = Modifier.padding(top = 8.dp),

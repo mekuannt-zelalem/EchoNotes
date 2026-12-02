@@ -353,7 +353,7 @@ fun StitchTrashNoteCard(
 
             // Title
             Text(
-                text = note.title,
+                text = if (note.isLocked) "Protected note" else note.title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = StitchTextPrimary,
@@ -372,7 +372,11 @@ fun StitchTrashNoteCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Snippet preview
-            val snippet = (note.summary.ifBlank { note.transcript }).take(140)
+            val snippet = if (note.isLocked) {
+                ""
+            } else {
+                (note.summary.ifBlank { note.transcript }).take(140)
+            }
             if (snippet.isNotBlank()) {
                 Text(
                     text = if (snippet.length >= 140) "$snippet..." else snippet,

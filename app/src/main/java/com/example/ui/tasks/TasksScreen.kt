@@ -87,7 +87,8 @@ fun TasksScreen(
     val context = LocalContext.current
     var selectedTask by remember { mutableStateOf<NoteActionItem?>(null) }
     val tasks = remember(notes) {
-        notes.flatMap { note -> note.actionItems.map { NoteActionItem(note, it) } }
+        notes.filterNot { it.isLocked }
+            .flatMap { note -> note.actionItems.map { NoteActionItem(note, it) } }
             .sortedWith(
                 compareBy<NoteActionItem> { it.actionItem.isCompleted }
                     .thenBy { it.actionItem.dueDate ?: "9999-12-31" }

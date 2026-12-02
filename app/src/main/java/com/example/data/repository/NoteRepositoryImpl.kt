@@ -66,7 +66,8 @@ class NoteRepositoryImpl(
             category = entity.category,
             timestamp = entity.timestamp,
             isDeleted = entity.isDeleted,
-            deletedAt = entity.deletedAt
+            deletedAt = entity.deletedAt,
+            isLocked = entity.isLocked
         )
     }
 
@@ -89,7 +90,8 @@ class NoteRepositoryImpl(
             category = domain.category,
             timestamp = domain.timestamp,
             isDeleted = domain.isDeleted,
-            deletedAt = domain.deletedAt
+            deletedAt = domain.deletedAt,
+            isLocked = domain.isLocked
         )
     }
 
@@ -150,6 +152,10 @@ class NoteRepositoryImpl(
             actionItems = note.actionItems.map { it.title }
         )
         database.noteDao().updateNote(domainToEntity(note))
+    }
+
+    override suspend fun setNoteLocked(id: String, isLocked: Boolean) {
+        database.noteDao().setNoteLocked(id, isLocked)
     }
 
     override suspend fun clearSubtitleCues(noteId: String) {

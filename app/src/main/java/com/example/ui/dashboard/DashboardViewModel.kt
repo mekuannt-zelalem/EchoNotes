@@ -165,12 +165,14 @@ class DashboardViewModel(
             filteredByCategory
         } else {
             filteredByCategory.filter {
-                it.title.contains(query, ignoreCase = true) ||
+                !it.isLocked && (
+                        it.title.contains(query, ignoreCase = true) ||
                         it.category.contains(query, ignoreCase = true) ||
                         it.transcript.contains(query, ignoreCase = true) ||
                         it.summary.contains(query, ignoreCase = true) ||
                         it.keyTakeaways.any { takeaway -> takeaway.contains(query, ignoreCase = true) } ||
                         it.actionItems.any { action -> action.title.contains(query, ignoreCase = true) }
+                    )
             }
         }
 
@@ -338,6 +340,13 @@ class DashboardViewModel(
     fun deleteNote(noteId: String) {
         viewModelScope.launch {
             repository.deleteNote(noteId)
+        }
+    }
+
+    fun toggleNoteLock(noteId: String) {
+        viewModelScope.launch {
+            val note = repository.getNoteByIdSync(noteId) ?: return@launch
+            repository.setNoteLocked(noteId, !note.isLocked)
         }
     }
 }

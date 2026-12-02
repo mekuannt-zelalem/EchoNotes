@@ -29,6 +29,11 @@
 ### 💬 Interactive "Chat with Note"
 * Talk directly with your voice note transcript! Ask questions about specific meeting points, decisions, or speaker statements.
 
+### 🔒 Biometric-Protected Notes
+* Protect individual notes with Android BiometricPrompt. Fingerprint, face authentication, and the device PIN/pattern/password are available when configured on the device.
+* Protected note titles and previews are hidden in the dashboard until the note is unlocked.
+* This is an app access gate; it does not encrypt note files or database contents at rest.
+
 ### 🌐 Live Subtitles & Translation
 * Real-time live speech-to-text streaming with optional translation between **English** and **Amharic (Ethiopic/Ge'ez script)**.
 

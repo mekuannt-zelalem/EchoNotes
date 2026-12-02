@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import android.widget.Toast
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,8 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -42,6 +46,7 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Tune
 import com.example.ui.settings.ApiKeySettingsDialog
 import com.example.ui.theme.ThemeManager
+import com.example.util.BiometricPromptManager
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -108,6 +113,7 @@ fun DashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val audioImportState by viewModel.audioImportState.collectAsState()
+    val currentContext = androidx.compose.ui.platform.LocalContext.current
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     val audioPicker = rememberLauncherForActivityResult(
@@ -550,7 +556,38 @@ fun DashboardScreen(
                     items(uiState.notes, key = { it.id }) { note ->
                         StitchNoteCard(
                             note = note,
-                            onClick = { onNavigateToDetail(note.id) },
+                            onClick = {
+                                if (note.isLocked) {
+                                    val activity = currentContext as? FragmentActivity
+                                    if (activity != null) {
+                                        BiometricPromptManager.showBiometricPrompt(
+                                            activity = activity,
+                                            title = "Unlock Confidential Note",
+                                            subtitle = "Authenticate with Fingerprint, Face Unlock, or PIN",
+                                            onSuccess = { onNavigateToDetail(note.id) },
+                                            onError = { err -> Toast.makeText(currentContext, err, Toast.LENGTH_SHORT).show() }
+                                        )
+                                    } else {
+                                        onNavigateToDetail(note.id)
+                                    }
+                                } else {
+                                    onNavigateToDetail(note.id)
+                                }
+                            },
+                            onToggleLock = {
+                                val activity = currentContext as? FragmentActivity
+                                if (activity != null) {
+                                    BiometricPromptManager.showBiometricPrompt(
+                                        activity = activity,
+                                        title = if (note.isLocked) "Unlock Note" else "Protect Note",
+                                        subtitle = if (note.isLocked) "Authenticate to remove protection" else "Authenticate to protect this note",
+                                        onSuccess = { viewModel.toggleNoteLock(note.id) },
+                                        onError = { err -> Toast.makeText(currentContext, err, Toast.LENGTH_SHORT).show() }
+                                    )
+                                } else {
+                                    viewModel.toggleNoteLock(note.id)
+                                }
+                            },
                             onDelete = { noteToDelete = note }
                         )
                     }
@@ -590,6 +627,7 @@ fun DashboardScreen(
 fun StitchNoteCard(
     note: Note,
     onClick: () -> Unit,
+    onToggleLock: () -> Unit,
     onDelete: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • hh:mm a", Locale.getDefault()) }
@@ -620,7 +658,7 @@ fun StitchNoteCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = note.title,
+                        text = if (note.isLocked) "Protected note" else note.title,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp
@@ -629,6 +667,15 @@ fun StitchNoteCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (note.isLocked) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Protected note",
+                            tint = StitchCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(6.dp))
                     // Green live pulse dot
                     Box(
@@ -640,6 +687,17 @@ fun StitchNoteCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleLock,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (note.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                            contentDescription = if (note.isLocked) "Unlock note" else "Protect note",
+                            tint = if (note.isLocked) StitchCyan else StitchTextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onDelete,
                         modifier = Modifier.size(32.dp)
@@ -686,10 +744,14 @@ fun StitchNoteCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Body Snippet Text
-            val snippet = when {
-                note.summary.isNotBlank() -> note.summary
-                note.transcript.isNotBlank() -> note.transcript
-                else -> "Audio saved; transcript is processing or unavailable."
+            val snippet = if (note.isLocked) {
+                "Unlock this note to view its contents."
+            } else {
+                when {
+                    note.summary.isNotBlank() -> note.summary
+                    note.transcript.isNotBlank() -> note.transcript
+                    else -> "Audio saved; transcript is processing or unavailable."
+                }
             }
             Text(
                 text = snippet,
@@ -714,7 +776,7 @@ fun StitchNoteCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Action Items Badge
-                    if (note.actionItems.isNotEmpty()) {
+                    if (!note.isLocked && note.actionItems.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = StitchSurfaceVariant,
@@ -760,6 +822,7 @@ fun StitchNoteCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = when {
+                                    note.isLocked -> "Protected"
                                     note.summary.isNotBlank() -> "AI Summarized"
                                     note.transcript.isNotBlank() -> "Transcribed"
                                     else -> "Audio Saved"

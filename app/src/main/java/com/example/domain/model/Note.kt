@@ -14,7 +14,8 @@ data class Note(
     val category: String = "All",
     val timestamp: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false,
-    val deletedAt: Long = 0L
+    val deletedAt: Long = 0L,
+    val isLocked: Boolean = false
 ) {
     val formattedDuration: String
         get() {

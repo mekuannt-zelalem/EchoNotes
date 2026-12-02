@@ -33,6 +33,9 @@ interface NoteDao {
     @Update
     suspend fun updateNote(note: NoteEntity)
 
+    @Query("UPDATE notes SET isLocked = :isLocked WHERE id = :id")
+    suspend fun setNoteLocked(id: String, isLocked: Boolean)
+
     @Query("UPDATE notes SET isDeleted = 1, deletedAt = :deletedAt WHERE id = :id")
     suspend fun moveToTrash(id: String, deletedAt: Long = System.currentTimeMillis())
 

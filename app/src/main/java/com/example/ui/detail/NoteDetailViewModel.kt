@@ -29,7 +29,8 @@ data class NoteDetailUiState(
     val subtitleCues: List<SubtitleCue> = emptyList(),
     val translatedTranscript: String = "",
     val subtitleTextSizeSp: Float = 22f,
-    val subtitlePosition: String = "bottom"
+    val subtitlePosition: String = "bottom",
+    val lockError: String? = null
 )
 
 class NoteDetailViewModel(
@@ -182,6 +183,23 @@ class NoteDetailViewModel(
         val position = if (_uiState.value.subtitlePosition == "top") "bottom" else "top"
         preferences.setSubtitlePosition(position)
         _uiState.value = _uiState.value.copy(subtitlePosition = position)
+    }
+
+    fun setNoteLocked(isLocked: Boolean, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                noteRepository.setNoteLocked(noteId, isLocked)
+                _uiState.value = _uiState.value.copy(lockError = null)
+                onComplete()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    lockError = "Could not ${if (isLocked) "protect" else "unlock"} this note: " +
+                        (e.localizedMessage ?: "Please try again.")
+                )
+            }
+        }
     }
 
     fun toggleActionItem(actionItemId: String) {
