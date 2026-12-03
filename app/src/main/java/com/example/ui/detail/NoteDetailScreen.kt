@@ -334,6 +334,8 @@ fun NoteDetailScreen(
     var editingCueIndex by remember { mutableStateOf<Int?>(null) }
     var editingCueText by remember { mutableStateOf("") }
     var editingCueSpeaker by remember { mutableStateOf("") }
+    var selectedSpeakerToRename by remember { mutableStateOf<String?>(null) }
+    var newSpeakerNameInput by remember { mutableStateOf("") }
 
     if (showApiKeyDialog) {
         ApiKeySettingsDialog(
@@ -749,11 +751,15 @@ fun NoteDetailScreen(
                                 (if (note.transcript.length > 120) "..." else "")
                         }
 
-                        Text(
-                            text = displayTranscript.ifBlank { "No transcript text available." },
+                        com.example.ui.components.RichMarkdownText(
+                            markdown = displayTranscript.ifBlank { "No transcript text available." },
                             fontSize = 13.sp,
                             color = StitchTextSecondary,
-                            lineHeight = 19.sp
+                            lineHeight = 19.sp,
+                            onSpeakerClick = { speaker ->
+                                selectedSpeakerToRename = speaker
+                                newSpeakerNameInput = speaker
+                            }
                         )
                     }
                 }
@@ -971,6 +977,47 @@ fun NoteDetailScreen(
                     }
                 },
                 containerColor = StitchSurface
+            )
+        }
+
+        if (selectedSpeakerToRename != null) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { selectedSpeakerToRename = null },
+                title = { Text("Rename Speaker", color = StitchTextPrimary, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column {
+                        Text("Rename '${selectedSpeakerToRename}' across all spoken turns in this transcript:", fontSize = 13.sp, color = StitchTextSecondary)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        androidx.compose.material3.OutlinedTextField(
+                            value = newSpeakerNameInput,
+                            onValueChange = { newSpeakerNameInput = it },
+                            label = { Text("Speaker Name (e.g. Sarah)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            val oldSp = selectedSpeakerToRename ?: ""
+                            if (oldSp.isNotBlank() && newSpeakerNameInput.isNotBlank()) {
+                                viewModel.renameSpeaker(oldSp, newSpeakerNameInput)
+                            }
+                            selectedSpeakerToRename = null
+                        },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = StitchPurple)
+                    ) {
+                        Text("Save & Update All", color = Color.White)
+                    }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { selectedSpeakerToRename = null }) {
+                        Text("Cancel", color = StitchTextSecondary)
+                    }
+                },
+                containerColor = StitchSurface,
+                shape = RoundedCornerShape(20.dp)
             )
         }
     }

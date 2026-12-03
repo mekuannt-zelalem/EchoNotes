@@ -211,14 +211,7 @@ class LiveSpeechRecognizer(private val context: Context) {
                                 val committed = synchronized(accumulatedTextBuilder) {
                                     accumulatedTextBuilder.toString().trim()
                                 }
-                                _partialTranscript.value = if (
-                                    committed.isNotEmpty() &&
-                                    interim.startsWith(committed, ignoreCase = true)
-                                ) {
-                                    interim.drop(committed.length).trim()
-                                } else {
-                                    interim
-                                }
+                                _partialTranscript.value = cleanInterimText(committed, interim)
                             }
                         }
                     }
@@ -292,6 +285,27 @@ class LiveSpeechRecognizer(private val context: Context) {
             Log.w(TAG, "Failed to start listening intent: ${e.message}")
             _hasError.value = true
         }
+    }
+
+    private fun cleanInterimText(committed: String, interim: String): String {
+        val cleanInterim = interim.trim()
+        val cleanCommitted = committed.trim()
+        if (cleanCommitted.isBlank()) return cleanInterim
+        if (cleanInterim.equals(cleanCommitted, ignoreCase = true)) return ""
+
+        val wordsCommitted = cleanCommitted.split(Regex("\\s+"))
+        val wordsInterim = cleanInterim.split(Regex("\\s+"))
+
+        if (wordsInterim.size > wordsCommitted.size) {
+            val isPrefix = wordsCommitted.indices.all { i ->
+                wordsInterim[i].replace(Regex("[^\\w]"), "")
+                    .equals(wordsCommitted[i].replace(Regex("[^\\w]"), ""), ignoreCase = true)
+            }
+            if (isPrefix) {
+                return wordsInterim.drop(wordsCommitted.size).joinToString(" ").trim()
+            }
+        }
+        return cleanInterim
     }
 
     private fun appendRecognizedText(text: String) {

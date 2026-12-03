@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +129,51 @@ private fun getSpeakerBadgeColor(speakerLabel: String): Color {
     }
 }
 
+private fun parseSpeakerTurn(line: String): Pair<String, String>? {
+    var cleanLine = line.trim()
+
+    // Remove audio/noise prefixes like "[noise] " or "[cough] " or "(laughter) "
+    cleanLine = cleanLine.replace(Regex("^\\[[^\\]]+\\]\\s*"), "")
+        .replace(Regex("^\\([^)]+\\)\\s*"), "")
+        .trim()
+
+    // 1. Bold markdown speaker format: "**Speaker 1:** Hello" or "**Speaker 1**: Hello"
+    val boldMatch = Regex("^\\*\\*([^*:]+):?\\*\\*:?\\s*(.*)").find(cleanLine)
+    if (boldMatch != null) {
+        val label = boldMatch.groupValues[1].trim()
+        val speech = boldMatch.groupValues[2].trim()
+        if (label.length in 2..30 && !label.startsWith("#")) {
+            return Pair(label, speech)
+        }
+    }
+
+    // 2. Standard speaker format: "Speaker 1: Hello", "Speaker A: Hello", "Interviewer: Hello", "ተናጋሪ 1: Hello"
+    val colonIdx = cleanLine.indexOf(':')
+    if (colonIdx in 2..35) {
+        val candidateLabel = cleanLine.substring(0, colonIdx).trim().removePrefix("**").removeSuffix("**").trim()
+        val speech = cleanLine.substring(colonIdx + 1).trim()
+
+        val isLikelySpeaker = candidateLabel.startsWith("Speaker", ignoreCase = true) ||
+                candidateLabel.startsWith("Person", ignoreCase = true) ||
+                candidateLabel.startsWith("Participant", ignoreCase = true) ||
+                candidateLabel.startsWith("Interviewer", ignoreCase = true) ||
+                candidateLabel.startsWith("Host", ignoreCase = true) ||
+                candidateLabel.startsWith("Guest", ignoreCase = true) ||
+                candidateLabel.startsWith("ተናጋሪ", ignoreCase = true) ||
+                (candidateLabel.length <= 25 && candidateLabel.all { it.isLetterOrDigit() || it.isWhitespace() || it == '.' || it == '_' || it == '-' })
+
+        if (isLikelySpeaker && !candidateLabel.startsWith("http", ignoreCase = true) &&
+            !candidateLabel.contains("Note", ignoreCase = true) &&
+            !candidateLabel.contains("Executive", ignoreCase = true) &&
+            !candidateLabel.contains("Summary", ignoreCase = true)
+        ) {
+            return Pair(candidateLabel, speech)
+        }
+    }
+
+    return null
+}
+
 /**
  * Parses multiline Markdown text into structured blocks.
  */
@@ -164,12 +210,10 @@ private fun parseMarkdownBlocks(rawText: String): List<MarkdownBlock> {
             continue
         }
 
-        // Speaker turn (e.g., "Speaker 1:", "Speaker 2:", "Interviewer:")
-        val speakerMatch = Regex("^(Speaker\\s*\\d+|Interviewer|Participant\\s*[A-Z]|Person\\s*\\d+|[A-Z][a-zA-Z0-9_]*):\\s*(.*)", RegexOption.IGNORE_CASE).find(trimmed)
-        if (speakerMatch != null && speakerMatch.groupValues[1].length <= 25) {
-            val label = speakerMatch.groupValues[1].trim()
-            val speech = speakerMatch.groupValues[2].trim()
-            blocks.add(MarkdownBlock.SpeakerTurn(label, speech))
+        // Speaker turn (e.g., "Speaker 1:", "**Speaker 2:**", "Interviewer:", "ተናጋሪ 1:")
+        val speakerTurn = parseSpeakerTurn(trimmed)
+        if (speakerTurn != null) {
+            blocks.add(MarkdownBlock.SpeakerTurn(speakerTurn.first, speakerTurn.second))
             continue
         }
 
@@ -224,7 +268,8 @@ fun RichMarkdownText(
     modifier: Modifier = Modifier,
     color: Color = StitchTextPrimary,
     fontSize: TextUnit = 13.sp,
-    lineHeight: TextUnit = 20.sp
+    lineHeight: TextUnit = 20.sp,
+    onSpeakerClick: ((String) -> Unit)? = null
 ) {
     val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
 
@@ -267,7 +312,12 @@ fun RichMarkdownText(
                         val badgeColor = getSpeakerBadgeColor(block.speakerLabel)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = badgeColor.copy(alpha = 0.15f)
+                            color = badgeColor.copy(alpha = 0.15f),
+                            modifier = if (onSpeakerClick != null) {
+                                Modifier.clickable { onSpeakerClick(block.speakerLabel) }
+                            } else {
+                                Modifier
+                            }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

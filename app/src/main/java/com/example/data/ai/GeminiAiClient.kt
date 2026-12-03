@@ -1188,15 +1188,17 @@ class GeminiAiClient(private val context: Context? = null) {
                 GeminiContent(
                     parts = listOf(
                         GeminiPart(
-                            text = "Translate the following live spoken caption into $targetName. " +
-                                "Translate short fragments and single words immediately; do not wait for a complete sentence. " +
-                                "Preserve its meaning and tone. Return only the translation, without labels or commentary:\n\n$source"
+                            text = "You are an exact real-time live caption translator. Translate the following live spoken caption directly into $targetName.\n" +
+                                "CRITICAL RULES:\n" +
+                                "1. Translate ONLY the exact words provided below. Do NOT guess, extrapolate, or invent missing words.\n" +
+                                "2. If Amharic is requested, write strictly in authentic Ethiopic (Fidel / Ge'ez) script (ሰላም).\n" +
+                                "3. Return ONLY the translated text, without quotes, labels, explanations, or commentary:\n\n$source"
                         )
                     ),
                     role = "user"
                 )
             ),
-            generationConfig = GeminiGenerationConfig(temperature = 0.1f)
+            generationConfig = GeminiGenerationConfig(temperature = 0.0f)
         )
 
         val response = executeWithModelFallback(apiKey, request, discoverModels = false)

@@ -202,6 +202,43 @@ class NoteDetailViewModel(
         }
     }
 
+    fun renameSpeaker(oldSpeaker: String, newSpeaker: String) {
+        val currentNote = _uiState.value.note ?: return
+        val oldClean = oldSpeaker.trim()
+        val newClean = newSpeaker.trim()
+        if (oldClean.isBlank() || newClean.isBlank() || oldClean.equals(newClean, ignoreCase = true)) return
+
+        val updatedTranscript = currentNote.transcript
+            .replace("$oldClean:", "$newClean:")
+            .replace("[$oldClean]:", "[$newClean]:")
+            .replace("**$oldClean:**", "**$newClean:**")
+            .replace("**$oldClean**:", "**$newClean**:")
+
+        val updatedCues = _uiState.value.subtitleCues.map { cue ->
+            if (cue.speakerLabel.equals(oldClean, ignoreCase = true)) {
+                cue.copy(speakerLabel = newClean)
+            } else {
+                cue
+            }
+        }
+
+        val updatedNote = currentNote.copy(transcript = updatedTranscript)
+        _uiState.value = _uiState.value.copy(
+            note = updatedNote,
+            subtitleCues = updatedCues
+        )
+
+        viewModelScope.launch {
+            try {
+                noteRepository.updateNote(updatedNote)
+                withContext(Dispatchers.IO) {
+                    fileStorageManager.saveSubtitles(noteId, updatedCues)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     fun toggleActionItem(actionItemId: String) {
         val currentNote = _uiState.value.note ?: return
         val item = currentNote.actionItems.find { it.id == actionItemId } ?: return
