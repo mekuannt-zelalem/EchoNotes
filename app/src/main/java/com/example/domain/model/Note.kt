@@ -15,7 +15,15 @@ data class Note(
     val timestamp: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false,
     val deletedAt: Long = 0L,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val syncState: String = "PENDING_UPLOAD",
+    val remoteAudioUrl: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+    val userId: String = "",
+    val audioStoragePath: String = "",
+    val fileSize: Long = 0L,
+    val audioUploadStatus: String = "",
+    val transcriptionStatus: String = ""
 ) {
     val formattedDuration: String
         get() {

@@ -21,6 +21,23 @@ class FileStorageManager(private val context: Context) {
         return File(audioDir, "${noteId}.m4a")
     }
 
+    fun getAudioFile(noteId: String, extension: String): File {
+        val safeExtension = extension.lowercase().filter { it.isLetterOrDigit() }.ifBlank { "m4a" }
+        return File(audioDir, "$noteId.$safeExtension")
+    }
+
+    /**
+     * Returns the first locally stored audio file for [noteId] regardless of container
+     * extension (recordings are .m4a/.wav while imported audio can be .mp3/.ogg/...).
+     */
+    fun findAudioFile(noteId: String): File? {
+        return audioDir.listFiles()
+            ?.filter { it.isFile && it.name.startsWith("$noteId.") }
+            ?.maxByOrNull { it.length() }
+    }
+
+    fun getAudioDirectory(): File = audioDir
+
     fun getLiveAudioFile(noteId: String): File {
         return File(audioDir, "${noteId}.wav")
     }

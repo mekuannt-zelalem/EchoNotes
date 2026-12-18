@@ -13,6 +13,7 @@ import com.example.domain.repository.AiIntelligenceRepository
 import com.example.domain.repository.NoteRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +31,9 @@ data class NoteDetailUiState(
     val translatedTranscript: String = "",
     val subtitleTextSizeSp: Float = 22f,
     val subtitlePosition: String = "bottom",
-    val lockError: String? = null
+    val lockError: String? = null,
+    val isDownloadingAudio: Boolean = false,
+    val isAudioUnavailable: Boolean = false
 )
 
 class NoteDetailViewModel(
@@ -46,6 +49,8 @@ class NoteDetailViewModel(
 
     private val _uiState = MutableStateFlow(NoteDetailUiState())
     val uiState: StateFlow<NoteDetailUiState> = _uiState.asStateFlow()
+
+    private var audioDownloadJob: Job? = null
 
     init {
         _uiState.value = _uiState.value.copy(
@@ -63,12 +68,21 @@ class NoteDetailViewModel(
                     note = note,
                     isLoading = false,
                     subtitleCues = fileStorageManager.readSubtitles(noteId),
-                    translatedTranscript = fileStorageManager.readTranslation(noteId)
+                    translatedTranscript = fileStorageManager.readTranslation(noteId),
+                    isAudioUnavailable = note != null &&
+                        !hasLocalAudio(note) &&
+                        !hasCloudAudio(note)
                 )
-                if (note != null && note.audioFilePath.isNotEmpty()) {
-                    val file = File(note.audioFilePath)
-                    if (file.exists() && _uiState.value.playerState.currentFilePath != file.absolutePath) {
-                        audioPlayerManager.loadAudio(file)
+                if (note != null) {
+                    val file = note.audioFilePath
+                        .takeIf { it.isNotEmpty() }
+                        ?.let(::File)
+                    if (file != null && file.exists()) {
+                        if (_uiState.value.playerState.currentFilePath != file.absolutePath) {
+                            audioPlayerManager.loadAudio(file)
+                        }
+                    } else {
+                        ensureAudioAvailable(note)
                     }
                 }
             }
@@ -84,14 +98,48 @@ class NoteDetailViewModel(
     }
 
     fun togglePlayPause() {
+        if (_uiState.value.isAudioUnavailable) return
         val currentNote = _uiState.value.note
-        if (currentNote != null && currentNote.audioFilePath.isNotEmpty()) {
-            val file = File(currentNote.audioFilePath)
-            if (file.exists() && _uiState.value.playerState.currentFilePath != file.absolutePath) {
-                audioPlayerManager.loadAudio(file)
+        if (currentNote != null) {
+            val file = currentNote.audioFilePath
+                .takeIf { it.isNotEmpty() }
+                ?.let(::File)
+            if (file != null && file.exists()) {
+                if (_uiState.value.playerState.currentFilePath != file.absolutePath) {
+                    audioPlayerManager.loadAudio(file)
+                }
+            } else {
+                ensureAudioAvailable(currentNote)
+                return
             }
         }
         audioPlayerManager.togglePlayPause()
+    }
+
+    private fun hasLocalAudio(note: Note): Boolean =
+        note.audioFilePath.takeIf { it.isNotEmpty() }?.let { File(it).exists() } == true
+
+    private fun hasCloudAudio(note: Note): Boolean =
+        note.remoteAudioUrl.isNotBlank() || note.audioStoragePath.isNotBlank()
+
+    private fun ensureAudioAvailable(note: Note) {
+        if (note.remoteAudioUrl.isBlank() && note.audioStoragePath.isBlank()) return
+        if (audioDownloadJob?.isActive == true) return
+        audioDownloadJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isDownloadingAudio = true)
+            val path = try {
+                noteRepository.ensureAudioAvailable(note.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } finally {
+                _uiState.value = _uiState.value.copy(isDownloadingAudio = false)
+            }
+            if (path != null) {
+                audioPlayerManager.loadAudio(File(path))
+            }
+        }
     }
 
     fun seekTo(progress: Float) {

@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.content.pm.PackageManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Spring
@@ -41,6 +42,7 @@ import com.example.ui.tasks.TasksScreen
 import com.example.ui.tasks.TasksViewModel
 import com.example.ui.trash.TrashScreen
 import com.example.ui.trash.TrashViewModel
+import com.example.util.PermissionResultDispatcher
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +62,20 @@ class MainActivity : FragmentActivity() {
                     aiRepository = aiRepository
                 )
             }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PermissionResultDispatcher.RECORD_AUDIO_REQUEST_CODE) {
+            PermissionResultDispatcher.dispatch(
+                requestCode,
+                grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            )
         }
     }
 }
@@ -235,6 +251,7 @@ fun EchoNotesApp(
         // 6. Settings Screen
         composable(Screen.Settings.route) {
             SettingsScreen(
+                noteRepository = noteRepository,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToTrash = { navController.navigate(Screen.Trash.route) }
             )

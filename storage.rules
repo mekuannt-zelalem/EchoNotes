@@ -1,0 +1,35 @@
+rules_version = '2';
+
+// EchoNotes Cloud Storage rules.
+// Audio is stored per user and per recording:
+// users/{uid}/audio/{noteId}.{extension}
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/audio/{allPaths=**} {
+      allow read: if isOwner(userId);
+
+      // request.resource is null for deletes.
+      allow write: if isOwner(userId)
+        && (
+          request.resource == null
+          || (
+            request.resource.size <= 2 * 1024 * 1024 * 1024
+            && (
+              request.resource.contentType.matches('audio/.*')
+              || request.resource.contentType == 'application/octet-stream'
+            )
+          )
+        );
+    }
+
+    // Deny everything else by default.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

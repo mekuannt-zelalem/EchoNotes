@@ -1,11 +1,14 @@
 package com.example.ui.recorder
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -74,6 +77,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.util.PermissionResultDispatcher
+import com.example.util.findActivity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -120,11 +128,21 @@ fun RecorderScreen(
             ) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var permissionPermanentlyDenied by remember { mutableStateOf(false) }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        hasMicPermission = isGranted
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasMicPermission = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasMicPermission) permissionPermanentlyDenied = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val audioUploadLauncher = rememberLauncherForActivityResult(
@@ -261,11 +279,55 @@ fun RecorderScreen(
             if (!hasMicPermission && uiState.state == RecordingState.IDLE) {
                 Spacer(modifier = Modifier.height(40.dp))
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Button(
-                        onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                        colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
-                    ) {
-                        Text("Grant Microphone Access")
+                    if (permissionPermanentlyDenied) {
+                        Text(
+                            text = "Microphone permission was denied. Enable it in app settings.",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.parse("package:${context.packageName}")
+                                    )
+                                )
+                            }
+                        ) {
+                            Text("Open app settings", color = StitchCyan)
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                val activity = context.findActivity()
+                                if (activity != null) {
+                                    // Fixed request code: FragmentActivity rejects the
+                                    // random 32-bit codes used by the Activity Result API.
+                                    PermissionResultDispatcher.register(
+                                        PermissionResultDispatcher.RECORD_AUDIO_REQUEST_CODE
+                                    ) { granted ->
+                                        hasMicPermission = granted
+                                        if (!granted) {
+                                            permissionPermanentlyDenied =
+                                                !ActivityCompat.shouldShowRequestPermissionRationale(
+                                                    activity,
+                                                    Manifest.permission.RECORD_AUDIO
+                                                )
+                                        }
+                                    }
+                                    ActivityCompat.requestPermissions(
+                                        activity,
+                                        arrayOf(Manifest.permission.RECORD_AUDIO),
+                                        PermissionResultDispatcher.RECORD_AUDIO_REQUEST_CODE
+                                    )
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
+                        ) {
+                            Text("Grant Microphone Access")
+                        }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                 }

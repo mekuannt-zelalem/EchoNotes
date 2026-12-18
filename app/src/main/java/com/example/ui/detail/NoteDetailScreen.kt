@@ -681,6 +681,8 @@ fun NoteDetailScreen(
                 StitchAudioPlayerCard(
                     playerState = uiState.playerState,
                     durationSeconds = note.durationSeconds,
+                    isDownloadingAudio = uiState.isDownloadingAudio,
+                    isAudioUnavailable = uiState.isAudioUnavailable,
                     onTogglePlay = { viewModel.togglePlayPause() }
                 )
 
@@ -1027,6 +1029,8 @@ fun NoteDetailScreen(
 fun StitchAudioPlayerCard(
     playerState: com.example.data.audio.AudioPlayerState,
     durationSeconds: Long,
+    isDownloadingAudio: Boolean = false,
+    isAudioUnavailable: Boolean = false,
     onTogglePlay: () -> Unit
 ) {
     Card(
@@ -1035,6 +1039,7 @@ fun StitchAudioPlayerCard(
         colors = CardDefaults.cardColors(containerColor = StitchSurface),
         border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
     ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1046,17 +1051,28 @@ fun StitchAudioPlayerCard(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(StitchPurple)
-                    .clickable(onClick = onTogglePlay)
+                    .background(if (isAudioUnavailable) StitchSurfaceVariant else StitchPurple)
+                    .clickable(
+                        enabled = !isDownloadingAudio && !isAudioUnavailable,
+                        onClick = onTogglePlay
+                    )
                     .testTag("play_pause_audio_button"),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = "Play Audio",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
+                if (isDownloadingAudio) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(22.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = "Play Audio",
+                        tint = if (isAudioUnavailable) StitchTextMuted else Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(14.dp))
@@ -1119,6 +1135,16 @@ fun StitchAudioPlayerCard(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
+
+        if (isAudioUnavailable) {
+            Text(
+                text = "Audio stays on the device that recorded it and isn't available here.",
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                fontSize = 11.sp,
+                color = StitchTextMuted
+            )
+        }
         }
     }
 }

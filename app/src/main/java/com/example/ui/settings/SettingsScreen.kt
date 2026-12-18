@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.StitchBackground
 import com.example.ui.theme.StitchCardOutline
 import com.example.ui.theme.StitchCyan
+import com.example.ui.theme.StitchGreen
 import com.example.ui.theme.StitchPurple
 import com.example.ui.theme.StitchPurpleContainer
 import com.example.ui.theme.StitchPurpleText
@@ -68,20 +71,49 @@ import com.example.ui.theme.StitchTextSecondary
 import com.example.ui.theme.ThemeManager
 
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Upload
 import com.example.data.ai.GeminiAiClient
+import com.example.data.repository.NoteRepositoryImpl
+import com.example.domain.repository.NoteRepository
+import com.example.ui.auth.AuthDialog
+import com.example.ui.auth.AuthViewModel
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import com.example.domain.model.CloudSyncStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    noteRepository: NoteRepository,
     onNavigateBack: () -> Unit,
     onNavigateToTrash: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
     val geminiClient = remember { GeminiAiClient(context) }
     var keySourceDescription by remember { mutableStateOf(geminiClient.getActiveKeySourceDescription()) }
     var activeModelName by remember { mutableStateOf(geminiClient.getActiveModel()) }
+
+    val authViewModel = remember(noteRepository) { AuthViewModel(noteRepository) }
+    val currentUser by authViewModel.currentUser.collectAsState()
+    val syncStatus by authViewModel.syncStatus.collectAsState()
+    val unassignedCount by authViewModel.unassignedNotesCount.collectAsState()
+
+    if (showAuthDialog) {
+        AuthDialog(
+            viewModel = authViewModel,
+            onDismiss = { showAuthDialog = false }
+        )
+    }
 
     if (showApiKeyDialog) {
         ApiKeySettingsDialog(
@@ -207,6 +239,152 @@ fun SettingsScreen(
                         ),
                         modifier = Modifier.testTag("dark_mode_switch")
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Cloud Account & Synchronization Section
+            Text(
+                text = "Cloud Account & Sync",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = StitchCyan
+                )
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(StitchPurpleContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccountCircle,
+                                contentDescription = null,
+                                tint = StitchPurpleText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (currentUser != null) "Signed in" else "Not signed in",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                text = currentUser?.email
+                                    ?: if (currentUser?.isAnonymous == true) "Guest account"
+                                    else "Sign in to sync across devices",
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
+                        TextButton(onClick = { showAuthDialog = true }) {
+                            Text(
+                                text = if (currentUser != null) "Manage" else "Sign in",
+                                color = StitchCyan,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    if (!authViewModel.isFirebaseConfigured) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Firebase is not configured in this build. Add google-services.json to enable cloud sync.",
+                            fontSize = 12.sp,
+                            color = StitchRed
+                        )
+                    }
+
+                    if (currentUser != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        SyncStatusRow(syncStatus)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                onClick = authViewModel::syncNow,
+                                enabled = !syncStatus.isSyncing
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    tint = StitchCyan,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Sync now", color = StitchCyan, fontSize = 12.sp)
+                            }
+                            if (syncStatus.failedUploads > 0) {
+                                TextButton(onClick = authViewModel::retryFailedSync) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudOff,
+                                        contentDescription = null,
+                                        tint = StitchRed,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Retry failed", color = StitchRed, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        if (!syncStatus.isAudioStorageEnabled) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Audio storage isn't enabled: audio stays on the device that recorded it. Notes and transcripts still sync.",
+                                fontSize = 11.sp,
+                                color = StitchTextMuted
+                            )
+                        }
+                    }
+
+                    if (unassignedCount > 0) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "$unassignedCount local recording${if (unassignedCount == 1) "" else "s"} not linked to an account",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Button(
+                            onClick = authViewModel::migrateLocalNotes,
+                            enabled = currentUser != null,
+                            colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Upload,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Upload to this account", color = Color.White, fontSize = 12.sp)
+                        }
+                        if (currentUser == null) {
+                            Text(
+                                text = "Sign in first to link these recordings.",
+                                fontSize = 11.sp,
+                                color = StitchTextMuted
+                            )
+                        }
+                    }
                 }
             }
 
@@ -448,5 +626,65 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun SyncStatusRow(syncStatus: CloudSyncStatus) {
+    val (icon, tint, label) = when {
+        syncStatus.failedUploads > 0 -> Triple(
+            Icons.Default.CloudOff,
+            StitchRed,
+            "${syncStatus.failedUploads} upload${if (syncStatus.failedUploads == 1) "" else "s"} failed"
+        )
+
+        syncStatus.isSyncing || syncStatus.pendingUploads > 0 || syncStatus.pendingDeletions > 0 -> Triple(
+            Icons.Default.CloudSync,
+            StitchCyan,
+            buildString {
+                append(if (syncStatus.isSyncing) "Syncing" else "Waiting to sync")
+                append(" • ${syncStatus.pendingUploads} pending")
+                if (syncStatus.pendingDeletions > 0) append(" • ${syncStatus.pendingDeletions} to delete")
+            }
+        )
+
+        syncStatus.lastError != null -> Triple(
+            Icons.Default.CloudOff,
+            StitchRed,
+            syncStatus.lastError ?: "Cloud sync issue"
+        )
+
+        else -> Triple(
+            Icons.Default.CloudDone,
+            StitchGreen,
+            if (syncStatus.lastSyncedAt > 0L) {
+                "Up to date • ${android.text.format.DateUtils.getRelativeTimeSpanString(syncStatus.lastSyncedAt)}"
+            } else {
+                "Up to date"
+            }
+        )
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (syncStatus.isSyncing) {
+            CircularProgressIndicator(
+                color = StitchCyan,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(14.dp)
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = StitchTextSecondary
+        )
     }
 }
