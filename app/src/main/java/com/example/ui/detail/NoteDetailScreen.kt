@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lightbulb
@@ -60,8 +61,10 @@ import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -77,6 +80,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -681,7 +686,10 @@ fun NoteDetailScreen(
                 StitchAudioPlayerCard(
                     playerState = uiState.playerState,
                     durationSeconds = note.durationSeconds,
-                    onTogglePlay = { viewModel.togglePlayPause() }
+                    onTogglePlay = { viewModel.togglePlayPause() },
+                    onSeekTo = { progress -> viewModel.seekTo(progress) },
+                    onReplay10s = { viewModel.replay10s() },
+                    onSkip10s = { viewModel.skip10s() }
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -728,17 +736,36 @@ fun NoteDetailScreen(
                                 Text("Transcript Snippet", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = StitchTextPrimary)
                             }
 
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable { isTranscriptExpanded = !isTranscriptExpanded }
-                            ) {
-                                Text("Expand", fontSize = 12.sp, color = StitchTextSecondary)
-                                Icon(
-                                    imageVector = if (isTranscriptExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    tint = StitchTextSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = { viewModel.retranscribeAudio() },
+                                    enabled = !uiState.isRegeneratingAi,
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = "Re-transcribe Audio",
+                                        tint = StitchCyan,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Re-transcribe", fontSize = 12.sp, color = StitchCyan, fontWeight = FontWeight.SemiBold)
+                                }
+
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.clickable { isTranscriptExpanded = !isTranscriptExpanded }
+                                ) {
+                                    Text("Expand", fontSize = 12.sp, color = StitchTextSecondary)
+                                    Icon(
+                                        imageVector = if (isTranscriptExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                        tint = StitchTextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -1027,98 +1054,118 @@ fun NoteDetailScreen(
 fun StitchAudioPlayerCard(
     playerState: com.example.data.audio.AudioPlayerState,
     durationSeconds: Long,
-    onTogglePlay: () -> Unit
+    onTogglePlay: () -> Unit,
+    onSeekTo: (Float) -> Unit = {},
+    onReplay10s: () -> Unit = {},
+    onSkip10s: () -> Unit = {}
 ) {
+    val durationMs = if (playerState.durationMs > 0) playerState.durationMs else durationSeconds * 1000L
+    val progress = if (durationMs > 0) (playerState.currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+    val currentSec = playerState.currentPositionMs / 1000
+    val totalSec = durationMs / 1000
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = StitchSurface),
         border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp)
         ) {
-            // Play Button
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(StitchPurple)
-                    .clickable(onClick = onTogglePlay)
-                    .testTag("play_pause_audio_button"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = "Play Audio",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            val currentSec = playerState.currentPositionMs / 1000
-            val totalSec = if (playerState.durationMs > 0) playerState.durationMs / 1000 else durationSeconds
-
-            // Elapsed time
-            Text(
-                text = String.format("%02d:%02d", currentSec / 60, currentSec % 60),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = StitchTextPrimary,
-                fontFamily = FontFamily.Monospace
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Waveform equalizer bars
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                val heights = listOf(8.dp, 16.dp, 22.dp, 12.dp, 20.dp, 14.dp, 10.dp, 18.dp, 14.dp, 8.dp, 16.dp, 10.dp)
-                heights.forEachIndexed { idx, h ->
-                    val color = if (idx < 6) StitchTextPrimary else StitchTextMuted
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onReplay10s,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Replay10,
+                            contentDescription = "Replay 10 seconds",
+                            tint = StitchCyan,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
                     Box(
                         modifier = Modifier
-                            .width(3.dp)
-                            .height(h)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(color)
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(StitchPurple, StitchPurpleGradientEnd)
+                                )
+                            )
+                            .clickable(onClick = onTogglePlay)
+                            .testTag("play_pause_audio_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (playerState.isPlaying) "Pause Audio" else "Play Audio",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    IconButton(
+                        onClick = onSkip10s,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Forward10,
+                            contentDescription = "Forward 10 seconds",
+                            tint = StitchCyan,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = String.format("%02d:%02d", currentSec / 60, currentSec % 60),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = StitchTextPrimary,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Text(
+                        text = " / ",
+                        fontSize = 12.sp,
+                        color = StitchTextMuted
+                    )
+                    Text(
+                        text = String.format("%02d:%02d", totalSec / 60, totalSec % 60),
+                        fontSize = 12.sp,
+                        color = StitchTextMuted,
+                        fontFamily = FontFamily.Monospace
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Total duration
-            Text(
-                text = String.format("%02d:%02d", totalSec / 60, totalSec % 60),
-                fontSize = 12.sp,
-                color = StitchTextMuted,
-                fontFamily = FontFamily.Monospace
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            // Speed pill: "1.0x"
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = StitchSurfaceVariant
-            ) {
-                Text(
-                    text = "1.0x",
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                    fontSize = 11.sp,
-                    color = StitchTextSecondary,
-                    fontWeight = FontWeight.Bold
+            Slider(
+                value = progress,
+                onValueChange = onSeekTo,
+                modifier = Modifier.fillMaxWidth(),
+                colors = SliderDefaults.colors(
+                    thumbColor = StitchCyan,
+                    activeTrackColor = StitchCyan,
+                    inactiveTrackColor = StitchSurfaceVariant
                 )
-            }
+            )
         }
     }
 }

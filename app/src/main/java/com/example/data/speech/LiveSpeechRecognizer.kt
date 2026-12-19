@@ -262,6 +262,8 @@ class LiveSpeechRecognizer(private val context: Context) {
                     "am" -> {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "am-ET")
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "am-ET")
+                        putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
+                        putExtra("android.speech.extra.ONLY_RETURN_LANGUAGE_PREFERENCE", true)
                         putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("am-ET", "en-US"))
                     }
                     "en" -> {
@@ -271,7 +273,8 @@ class LiveSpeechRecognizer(private val context: Context) {
                     else -> {
                         // "auto" mode: prefer Amharic and English multi-language recognition
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "am-ET")
-                        putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("am-ET", "en-US", Locale.getDefault().toLanguageTag()))
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "am-ET")
+                        putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("am-ET", "en-US"))
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             putExtra(EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                             putExtra(EXTRA_ENABLE_LANGUAGE_SWITCH, LANGUAGE_SWITCH_BALANCED)

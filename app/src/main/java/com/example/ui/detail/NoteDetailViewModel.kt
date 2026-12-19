@@ -56,6 +56,15 @@ class NoteDetailViewModel(
         observePlayerState()
     }
 
+    private fun resolveAudioFile(note: Note): File? {
+        if (note.audioFilePath.isNotBlank()) {
+            val f = File(note.audioFilePath)
+            if (f.exists() && f.length() > 0) return f
+        }
+        val audioDir = File(context.filesDir, "audio")
+        return audioDir.listFiles()?.firstOrNull { (it.name.startsWith("${note.id}.") || it.name.startsWith("${noteId}.")) && it.length() > 0 }
+    }
+
     private fun loadNote() {
         viewModelScope.launch {
             noteRepository.getNoteById(noteId).collect { note ->
@@ -65,10 +74,10 @@ class NoteDetailViewModel(
                     subtitleCues = fileStorageManager.readSubtitles(noteId),
                     translatedTranscript = fileStorageManager.readTranslation(noteId)
                 )
-                if (note != null && note.audioFilePath.isNotEmpty()) {
-                    val file = File(note.audioFilePath)
-                    if (file.exists() && _uiState.value.playerState.currentFilePath != file.absolutePath) {
-                        audioPlayerManager.loadAudio(file)
+                if (note != null) {
+                    val audioFile = resolveAudioFile(note)
+                    if (audioFile != null && _uiState.value.playerState.currentFilePath != audioFile.absolutePath) {
+                        audioPlayerManager.loadAudio(audioFile)
                     }
                 }
             }
@@ -84,14 +93,18 @@ class NoteDetailViewModel(
     }
 
     fun togglePlayPause() {
-        val currentNote = _uiState.value.note
-        if (currentNote != null && currentNote.audioFilePath.isNotEmpty()) {
-            val file = File(currentNote.audioFilePath)
-            if (file.exists() && _uiState.value.playerState.currentFilePath != file.absolutePath) {
-                audioPlayerManager.loadAudio(file)
+        val currentNote = _uiState.value.note ?: return
+        val audioFile = resolveAudioFile(currentNote)
+        if (audioFile != null) {
+            if (_uiState.value.playerState.currentFilePath != audioFile.absolutePath) {
+                audioPlayerManager.loadAudio(audioFile)
             }
+            audioPlayerManager.togglePlayPause()
+        } else {
+            _uiState.value = _uiState.value.copy(
+                lockError = "Audio recording file is unavailable on this device."
+            )
         }
-        audioPlayerManager.togglePlayPause()
     }
 
     fun seekTo(progress: Float) {
@@ -100,6 +113,19 @@ class NoteDetailViewModel(
             val targetMs = (progress * duration).toLong()
             audioPlayerManager.seekTo(targetMs)
         }
+    }
+
+    fun replay10s() {
+        val current = _uiState.value.playerState.currentPositionMs
+        val target = (current - 10000L).coerceAtLeast(0L)
+        audioPlayerManager.seekTo(target)
+    }
+
+    fun skip10s() {
+        val current = _uiState.value.playerState.currentPositionMs
+        val duration = _uiState.value.playerState.durationMs
+        val target = (current + 10000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)
+        audioPlayerManager.seekTo(target)
     }
 
     fun seekToSubtitle(cue: SubtitleCue) {
@@ -235,6 +261,75 @@ class NoteDetailViewModel(
                     fileStorageManager.saveSubtitles(noteId, updatedCues)
                 }
             } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun retranscribeAudio() {
+        val currentNote = _uiState.value.note ?: return
+        if (_uiState.value.isRegeneratingAi) return
+
+        val audioFile = resolveAudioFile(currentNote)
+        if (audioFile == null || !audioFile.exists() || audioFile.length() == 0L) {
+            _uiState.value = _uiState.value.copy(
+                transcriptEditError = "Audio recording file is unavailable for re-transcription."
+            )
+            return
+        }
+
+        if (!aiRepository.isKeyConfigured()) {
+            _uiState.value = _uiState.value.copy(
+                transcriptEditError = "Configure a Gemini API key in Settings to re-transcribe audio."
+            )
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(
+            isRegeneratingAi = true,
+            transcriptEditError = null
+        )
+
+        viewModelScope.launch {
+            try {
+                val newTranscript = aiRepository.transcribeAudioFallback(audioFile.absolutePath).trim()
+                if (newTranscript.isBlank()) {
+                    throw IllegalStateException("No speech was detected in the audio file.")
+                }
+
+                fileStorageManager.saveTranscript(noteId, newTranscript)
+
+                var newTranslation = ""
+                try {
+                    val containsAmharic = newTranscript.any { it in '\u1200'..'\u137F' }
+                    val targetLang = if (containsAmharic) "en" else "am"
+                    newTranslation = aiRepository.translateText(newTranscript, targetLang)
+                    fileStorageManager.saveTranslation(noteId, newTranslation)
+                } catch (_: Exception) {}
+
+                val analysis = aiRepository.generateAnalysis(newTranscript, currentNote.title)
+
+                val updatedNote = currentNote.copy(
+                    transcript = newTranscript,
+                    summary = analysis.executiveSummary,
+                    keyTakeaways = analysis.keyTakeaways,
+                    actionItems = analysis.actionItems
+                )
+
+                noteRepository.updateNote(updatedNote)
+
+                _uiState.value = _uiState.value.copy(
+                    note = updatedNote,
+                    translatedTranscript = newTranslation
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    transcriptEditError = "Re-transcription failed: " +
+                        (e.localizedMessage ?: "Check your connection and API settings.")
+                )
+            } finally {
+                _uiState.value = _uiState.value.copy(isRegeneratingAi = false)
             }
         }
     }

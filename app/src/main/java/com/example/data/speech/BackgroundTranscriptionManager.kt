@@ -160,13 +160,17 @@ object BackgroundTranscriptionManager {
                 }
                 var translatedTranscript = ""
                 var translationFailure: String? = null
-                if (translationLanguage != null && resolvedTranscript.isNotBlank()) {
+                if (resolvedTranscript.isNotBlank()) {
                     currentPhase = "translation"
+                    val containsAmharic = resolvedTranscript.any { it in '\u1200'..'\u137F' }
+                    val targetLang = translationLanguage ?: if (containsAmharic) "en" else "am"
+                    val targetLabel = if (targetLang == "am") "Amharic (አማርኛ)" else "English"
+
                     updateTask(
                         BackgroundProcessingTask(
                             noteId = noteId,
                             noteTitle = initialTitle,
-                            status = "Translating transcript to ${translationLanguage.uppercase()}...",
+                            status = "Translating transcript to $targetLabel...",
                             isComplete = false
                         )
                     )
@@ -174,12 +178,12 @@ object BackgroundTranscriptionManager {
                         translatedTranscript = translateTranscript(
                             aiRepository,
                             resolvedTranscript,
-                            translationLanguage
+                            targetLang
                         )
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         translationFailure = e.localizedMessage ?: "Check your internet connection and API settings."
-                        Log.w(TAG, "Translation failed for imported note $noteId.", e)
+                        Log.w(TAG, "Translation failed for note $noteId.", e)
                     }
                 }
 
