@@ -7,10 +7,13 @@ import com.example.data.audio.AudioPlayerManager
 import com.example.data.audio.AudioPlayerState
 import com.example.data.local.files.FileStorageManager
 import com.example.data.local.preferences.UserPreferencesManager
+import com.example.data.remote.drive.DriveRepository
+import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.domain.model.Note
 import com.example.domain.model.SubtitleCue
 import com.example.domain.repository.AiIntelligenceRepository
 import com.example.domain.repository.NoteRepository
+import com.example.util.findActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,7 +131,18 @@ class NoteDetailViewModel(
         audioDownloadJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isDownloadingAudio = true)
             val path = try {
-                noteRepository.ensureAudioAvailable(note.id)
+                val authorized = if (DriveRepository.isDrivePath(note.audioStoragePath)) {
+                    val drive = DriveRepository.getInstance(context)
+                    val uid = FirebaseAuthManager.getInstance().currentUserId
+                    drive.currentToken(uid) != null ||
+                        context.findActivity()?.let {
+                            drive.ensureToken(it, uid, interactive = true)
+                        } != null
+                } else {
+                    true
+                }
+
+                if (authorized) noteRepository.ensureAudioAvailable(note.id) else null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

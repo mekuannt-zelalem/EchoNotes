@@ -7,6 +7,7 @@ import com.example.data.local.db.NoteEntity
 import com.example.data.local.db.NoteSerialization
 import com.example.data.local.db.SyncTombstoneEntity
 import com.example.data.local.files.FileStorageManager
+import com.example.data.remote.drive.DriveRepository
 import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.data.remote.firebase.FirebaseSyncManager
 import com.example.data.remote.firebase.SyncPaths
@@ -47,6 +48,7 @@ class NoteRepositoryImpl(
 
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncPrefs = context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+    private val driveRepository = DriveRepository.getInstance(context)
 
     private var realtimeListener: ListenerRegistration? = null
     private var tombstoneListener: ListenerRegistration? = null
@@ -393,6 +395,15 @@ class NoteRepositoryImpl(
         }
     }
 
+    override fun retryLocalOnlyAudio() {
+        val userId = authManager.currentUserId
+        if (userId.isBlank()) return
+        repositoryScope.launch {
+            database.noteDao().resetLocalOnlyAudioToPending(userId)
+            SyncWorker.enqueue(context, userId)
+        }
+    }
+
     override fun observeSyncStatus(): Flow<CloudSyncStatus> =
         userIdFlow.flatMapLatest { userId ->
             val base = CloudSyncStatus(
@@ -474,17 +485,28 @@ class NoteRepositoryImpl(
             }
 
             val destination = downloadDestination(note)
-            val downloaded = syncManager.downloadAudioFile(
-                storagePath = note.audioStoragePath,
-                remoteUrl = note.remoteAudioUrl,
-                destinationFile = destination
-            )
+            val downloaded = downloadAudio(note, destination)
             if (!downloaded) return@withAudioDownloadLock null
 
             database.noteDao().updateAudioFilePath(noteId, destination.absolutePath)
             destination.absolutePath
         }
     }
+
+    private suspend fun downloadAudio(note: Note, destination: File): Boolean =
+        if (DriveRepository.isDrivePath(note.audioStoragePath)) {
+            driveRepository.downloadAudio(
+                storagePath = note.audioStoragePath,
+                destination = destination,
+                firebaseUid = authManager.currentUserId
+            )
+        } else {
+            syncManager.downloadAudioFile(
+                storagePath = note.audioStoragePath,
+                remoteUrl = note.remoteAudioUrl,
+                destinationFile = destination
+            )
+        }
 
     private suspend fun <T> withAudioDownloadLock(noteId: String, block: suspend () -> T): T {
         val lock = downloadLocks[noteId] ?: run {
@@ -615,11 +637,7 @@ class NoteRepositoryImpl(
                 database.noteDao().updateAudioFilePath(note.id, destination.absolutePath)
                 return@withAudioDownloadLock
             }
-            val downloaded = syncManager.downloadAudioFile(
-                storagePath = note.audioStoragePath,
-                remoteUrl = note.remoteAudioUrl,
-                destinationFile = destination
-            )
+            val downloaded = downloadAudio(note, destination)
             if (downloaded) {
                 database.noteDao().updateAudioFilePath(note.id, destination.absolutePath)
             }
@@ -628,6 +646,9 @@ class NoteRepositoryImpl(
 
     private fun downloadDestination(note: Note): File {
         val extension = when {
+            DriveRepository.isDrivePath(note.audioStoragePath) ->
+                DriveRepository.parseDriveLocation(note.audioStoragePath)?.extension ?: "m4a"
+
             note.audioStoragePath.isNotBlank() -> SyncPaths.extensionOf(note.audioStoragePath)
             note.remoteAudioUrl.isNotBlank() -> SyncPaths.extensionOf(note.remoteAudioUrl)
             else -> "m4a"

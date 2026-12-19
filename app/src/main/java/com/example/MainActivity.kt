@@ -1,6 +1,7 @@
 package com.example
 
 import android.os.Bundle
+import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +22,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.example.data.remote.drive.DriveRepository
+import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.data.repository.AiIntelligenceRepositoryImpl
 import com.example.data.repository.NoteRepositoryImpl
 import com.example.ui.chat.ChatWithNoteScreen
@@ -43,6 +47,7 @@ import com.example.ui.tasks.TasksViewModel
 import com.example.ui.trash.TrashScreen
 import com.example.ui.trash.TrashViewModel
 import com.example.util.PermissionResultDispatcher
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +59,17 @@ class MainActivity : FragmentActivity() {
 
         val noteRepository = NoteRepositoryImpl(applicationContext)
         val aiRepository = AiIntelligenceRepositoryImpl()
+
+        // Refresh Google Drive audio-sync consent silently when the app opens.
+        lifecycleScope.launch {
+            val drive = DriveRepository.getInstance(applicationContext)
+            val uid = FirebaseAuthManager.getInstance().currentUserId
+            if (drive.hasConsent(uid) &&
+                drive.ensureToken(this@MainActivity, uid, interactive = false) != null
+            ) {
+                noteRepository.retryLocalOnlyAudio()
+            }
+        }
 
         setContent {
             EchoNotesTheme(darkTheme = ThemeManager.isDarkTheme) {
@@ -76,6 +92,13 @@ class MainActivity : FragmentActivity() {
                 requestCode,
                 grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             )
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == DriveRepository.AUTH_REQUEST_CODE) {
+            DriveRepository.getInstance(applicationContext).onAuthResult(resultCode)
         }
     }
 }

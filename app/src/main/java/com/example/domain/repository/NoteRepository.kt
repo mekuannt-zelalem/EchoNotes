@@ -45,6 +45,9 @@ interface NoteRepository {
     fun retryFailedSync()
     fun getUnassignedNotesCount(): Flow<Int>
 
+    /** Re-queues notes whose audio stayed local so it can upload after Drive authorization. */
+    fun retryLocalOnlyAudio()
+
     /**
      * Makes sure audio for [noteId] exists locally, downloading it from the cloud when
      * needed. Returns the local file path or null when audio is unavailable.

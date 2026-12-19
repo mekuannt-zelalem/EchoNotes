@@ -18,6 +18,7 @@ import com.example.data.local.db.NoteEntity
 import com.example.data.local.db.NoteSerialization
 import com.example.data.local.db.SyncTombstoneEntity
 import com.example.data.local.files.FileStorageManager
+import com.example.data.remote.drive.DriveRepository
 import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.data.remote.firebase.FirebaseSyncManager
 import com.example.data.remote.firebase.UploadOutcome
@@ -45,6 +46,7 @@ class SyncWorker(
     private val syncManager = FirebaseSyncManager(appContext)
     private val authManager = FirebaseAuthManager.getInstance()
     private val fileStorageManager = FileStorageManager(appContext)
+    private val driveRepository = DriveRepository.getInstance(appContext)
     private val syncPrefs =
         appContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -73,7 +75,12 @@ class SyncWorker(
                 dao.insertTombstone(SyncTombstoneEntity(entity.id, deletedAt))
 
                 val tombstoneWritten = syncManager.writeTombstone(userId, entity.id, deletedAt)
-                val cloudDeleteDone = syncManager.deleteNoteFromCloud(userId, entity.id)
+                val cloudDeleteDone =
+                    syncManager.deleteNoteFromCloud(
+                        userId = userId,
+                        noteId = entity.id,
+                        deleteFirebaseAudio = !DriveRepository.isDrivePath(entity.audioStoragePath)
+                    ) && driveRepository.deleteAudio(entity.audioStoragePath, userId)
 
                 if (tombstoneWritten && cloudDeleteDone) {
                     dao.deletePermanently(entity.id)
@@ -101,8 +108,10 @@ class SyncWorker(
                 val storageAvailable = audioStorageAvailable
                     ?: syncManager.isAudioBucketAvailable(userId).also {
                         audioStorageAvailable = it
-                        SyncStateBus.setAudioStorageAvailable(it)
                     }
+                SyncStateBus.setAudioStorageAvailable(
+                    storageAvailable || driveRepository.currentToken(userId) != null
+                )
 
                 val error = syncOne(entity, userId, storageAvailable)
                 if (error != null) {
@@ -150,9 +159,21 @@ class SyncWorker(
                 audioStoragePath.isNotBlank() -> audioUploadStatus = AUDIO_UPLOADED
 
                 !audioStorageAvailable -> {
-                    // Spark plan / Storage not enabled: keep audio on this device but
-                    // still synchronize the transcript and metadata.
-                    audioUploadStatus = AUDIO_LOCAL_ONLY
+                    // No Firebase Storage bucket. Fall back to the user's free
+                    // Google Drive app-data folder when authorized.
+                    val drivePath = driveRepository.uploadAudio(
+                        localFile = localAudio,
+                        noteId = entity.id,
+                        version = entity.updatedAt,
+                        firebaseUid = userId
+                    )
+                    if (drivePath != null) {
+                        audioStoragePath = drivePath
+                        audioUploadStatus = AUDIO_UPLOADED
+                    } else {
+                        // Audio stays local; text still synchronizes.
+                        audioUploadStatus = AUDIO_LOCAL_ONLY
+                    }
                 }
 
                 else -> {

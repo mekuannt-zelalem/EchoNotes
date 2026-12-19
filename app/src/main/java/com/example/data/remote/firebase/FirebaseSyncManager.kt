@@ -224,7 +224,11 @@ class FirebaseSyncManager(private val context: Context) {
         }
     }
 
-    suspend fun deleteNoteFromCloud(userId: String, noteId: String): Boolean {
+    suspend fun deleteNoteFromCloud(
+        userId: String,
+        noteId: String,
+        deleteFirebaseAudio: Boolean = true
+    ): Boolean {
         val firestore = firestore ?: return false
         if (userId.isBlank()) return false
         return try {
@@ -233,7 +237,9 @@ class FirebaseSyncManager(private val context: Context) {
             val storagePath = snapshot?.getString("audioStoragePath").orEmpty()
 
             docRef.delete().await()
-            deleteAudioForNote(userId, noteId, storagePath)
+            if (deleteFirebaseAudio) {
+                deleteAudioForNote(userId, noteId, storagePath)
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Cloud delete failed for $noteId", e)

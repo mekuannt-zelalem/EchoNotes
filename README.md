@@ -47,7 +47,8 @@
 
 ### ☁️ Account Cloud Sync (Firebase)
 * Sign in with the same account on another device and get your recordings, transcripts, summaries and action items back.
-* Audio uploads to Firebase Cloud Storage; metadata lives in Firestore under `users/{uid}`.
+* Email/password **and Google Sign-In** (Credential Manager).
+* Metadata lives in Firestore under `users/{uid}`; audio uses Firebase Storage when available, or the user's free Google Drive app-data folder (15 GB, no billing).
 * WorkManager queues uploads while offline and resumes automatically on reconnect.
 * Per-account local isolation, permanent-deletion tombstones and a documented conflict strategy.
 * See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for Firebase Console configuration and security rules.

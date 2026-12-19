@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.data.remote.firebase.GoogleSignInHelper
+import com.example.data.remote.drive.DriveRepository
 import com.example.domain.model.CloudSyncStatus
 import com.example.domain.repository.NoteRepository
+import com.example.util.findActivity
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -107,6 +109,33 @@ class AuthViewModel(
 
     fun signOut() {
         authManager.signOut()
+    }
+
+    /**
+     * Requests the Google Drive app-data scope (free audio backup). The hosting
+     * Activity delivers the consent result to [DriveRepository].
+     */
+    fun enableDriveAudio(context: Context, onSuccess: () -> Unit = {}) {
+        val activity = context.findActivity()
+        if (activity == null) {
+            _errorMessage.value = "Open EchoNotes from its main screen to authorize Google Drive."
+            return
+        }
+        _isLoading.value = true
+        _errorMessage.value = null
+
+        viewModelScope.launch {
+            val uid = authManager.currentUserId
+            val token = DriveRepository.getInstance(context.applicationContext)
+                .ensureToken(activity, uid, interactive = true)
+            _isLoading.value = false
+            if (token != null) {
+                noteRepository.retryLocalOnlyAudio()
+                onSuccess()
+            } else {
+                _errorMessage.value = "Google Drive permission was not granted."
+            }
+        }
     }
 
     /**

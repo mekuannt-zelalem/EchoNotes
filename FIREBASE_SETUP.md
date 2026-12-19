@@ -11,9 +11,10 @@ once Firebase is configured and the user signs in.
 - **Cloud Firestore** stores note metadata, transcripts, summaries, takeaways, action
   items and sync status.
 - **Firebase Cloud Storage** stores the audio recordings when Storage is enabled.
-  On the Spark plan (Storage unavailable) the app still synchronizes notes,
-  transcripts, summaries and action items; audio stays on the recording device
-  and is marked `LOCAL_ONLY`.
+  If Storage is unavailable (Spark plan), audio can instead be backed up to the
+  signed-in user's **Google Drive app-data folder** (free, 15 GB per Google account).
+  Without either backend, audio stays on the recording device and the note text
+  still synchronizes (`LOCAL_ONLY`).
 - **WorkManager** performs uploads/deletes in the background with network constraints
   and exponential backoff.
 - **Realtime listeners** pull changes made on other devices while the app is open.
@@ -77,6 +78,40 @@ Storage rules can only be published after Storage is enabled. Without it:
 - If Storage is enabled later, newly saved recordings upload audio automatically;
   editing an older note re-queues it and uploads its audio too.
 
+## Google Drive audio backup (free, no billing)
+
+Instead of Cloud Storage, EchoNotes can store audio in the user's own Google
+Drive app-data folder. Files are hidden from the normal Drive UI and only this
+app can see them. Drive includes 15 GB free per Google account.
+
+1. Open the Google Cloud Console for the same project as `google-services.json`
+   (currently `echonotes-a17ab`):
+   `https://console.cloud.google.com/apis/library/drive.googleapis.com`
+   and click **Enable** for the **Google Drive API**.
+2. Configure the OAuth consent screen (APIs & Services → OAuth consent screen):
+   - User type: External (or Internal for Workspace).
+   - Add your Google account under **Test users** while the app is in Testing.
+   - Under **Data access**, add the scope:
+     `https://www.googleapis.com/auth/drive.appdata`
+3. In the app: sign in, open **Settings → Cloud Account & Sync**, tap **Enable**
+   next to **Google Drive audio backup**, choose the Google account and allow
+   access.
+4. On every other device: sign in with the same EchoNotes account and link the
+   **same Google account**. Settings shows the linked address.
+
+Notes:
+
+- The Drive account is linked to the current Firebase UID. Changing accounts in
+  the app never reuses another account's token or Drive files.
+- Access tokens last about an hour and refresh silently when the app opens. If
+  the token has expired while the app is closed, audio uploads resume on the
+  next launch (text sync is unaffected).
+- Audio is stored as `drive://<fileId>/<extension>` in the note's
+  `audioStoragePath` field.
+- `drive.appdata` is a sensitive scope: in Testing mode only added test users can
+  authorize it. Personal use is fine; public distribution may require Google
+  verification.
+
 ### App Check
 
 The project includes App Check libraries but does **not** initialize App Check.
@@ -99,6 +134,10 @@ Firestore
 
 Cloud Storage
   users/{uid}/audio/{noteId}/{version}.{m4a|mp3|wav|...}
+
+Google Drive (optional audio backend)
+  hidden appDataFolder file: echonotes_{noteId}_{version}.{ext}
+  Firestore stores: audioStoragePath = "drive://{fileId}/{ext}"
 ```
 
 The version segment is the note's `updatedAt` at upload time. It prevents an older
@@ -175,8 +214,8 @@ and failures can be retried. Seeded demo notes are excluded from migration.
 
 ## Remaining limitations
 
-- Password reset, email verification and Google Sign-In are not implemented.
-- Without Cloud Storage (Spark plan), audio does not sync across devices.
+- Password reset and email verification are not implemented.
+- Without Cloud Storage or Google Drive backup, audio does not sync across devices.
 - Audio for cloud-only notes is downloaded on demand; large recordings can take time.
 - Tombstone documents are intentionally retained to prevent resurrection. Add a
   scheduled cleanup only after all devices have synced.

@@ -78,6 +78,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Upload
 import com.example.data.ai.GeminiAiClient
+import com.example.data.remote.drive.DriveRepository
 import com.example.data.repository.NoteRepositoryImpl
 import com.example.domain.repository.NoteRepository
 import com.example.ui.auth.AuthDialog
@@ -107,6 +108,16 @@ fun SettingsScreen(
     val currentUser by authViewModel.currentUser.collectAsState()
     val syncStatus by authViewModel.syncStatus.collectAsState()
     val unassignedCount by authViewModel.unassignedNotesCount.collectAsState()
+    val authError by authViewModel.errorMessage.collectAsState()
+    val driveRepository = remember { DriveRepository.getInstance(context) }
+    val driveAuthTick by driveRepository.authGeneration.collectAsState()
+    val driveUid = currentUser?.uid ?: ""
+    val isDriveAuthorized = remember(driveAuthTick, driveUid) {
+        driveRepository.currentToken(driveUid) != null
+    }
+    val linkedDriveEmail = remember(driveAuthTick, driveUid) {
+        driveRepository.linkedAccountEmail(driveUid)
+    }
 
     if (showAuthDialog) {
         AuthDialog(
@@ -345,12 +356,66 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        if (!syncStatus.isAudioStorageEnabled) {
+                        if (!syncStatus.isAudioStorageEnabled && !isDriveAuthorized) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Audio storage isn't enabled: audio stays on the device that recorded it. Notes and transcripts still sync.",
+                                text = "Audio isn't syncing yet: enable Google Drive backup below, or Firebase Storage.",
                                 fontSize = 11.sp,
                                 color = StitchTextMuted
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CloudSync,
+                                contentDescription = null,
+                                tint = if (isDriveAuthorized) StitchGreen else StitchCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Google Drive audio backup",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = StitchTextPrimary
+                                )
+                                Text(
+                                    text = when {
+                                        isDriveAuthorized -> "On • $linkedDriveEmail • syncs across devices"
+                                        linkedDriveEmail != null -> "Linked to $linkedDriveEmail • refreshes when online"
+                                        else -> "Off • audio stays on this device"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = StitchTextSecondary
+                                )
+                            }
+                            TextButton(onClick = { authViewModel.enableDriveAudio(context) }) {
+                                Text(
+                                    text = if (isDriveAuthorized) "Refresh" else "Enable",
+                                    color = StitchCyan,
+                                    fontSize = 12.sp
+                                )
+                            }
+                            if (linkedDriveEmail != null) {
+                                TextButton(
+                                    onClick = {
+                                        driveRepository.unlink(driveUid)
+                                        authViewModel.enableDriveAudio(context)
+                                    }
+                                ) {
+                                    Text("Change", color = StitchTextSecondary, fontSize = 11.sp)
+                                }
+                            }
+                        }
+
+                        if (authError != null) {
+                            Text(
+                                text = authError ?: "",
+                                fontSize = 11.sp,
+                                color = StitchRed
                             )
                         }
                     }

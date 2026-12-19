@@ -115,6 +115,9 @@ interface NoteDao {
     @Query("UPDATE notes SET syncState = 'PENDING_UPLOAD' WHERE userId = :userId AND syncState = 'FAILED'")
     suspend fun resetFailedToPending(userId: String)
 
+    @Query("UPDATE notes SET syncState = 'PENDING_UPLOAD' WHERE userId = :userId AND audioUploadStatus = 'LOCAL_ONLY'")
+    suspend fun resetLocalOnlyAudioToPending(userId: String)
+
     @Query("UPDATE notes SET isDeleted = 1, deletedAt = CASE WHEN deletedAt = 0 THEN :deletedAt ELSE deletedAt END, syncState = 'PENDING_DELETE' WHERE id = :id")
     suspend fun markPendingDelete(id: String, deletedAt: Long)
 
