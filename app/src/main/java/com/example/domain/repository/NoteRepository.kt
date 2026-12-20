@@ -1,6 +1,7 @@
 package com.example.domain.repository
 
 import com.example.domain.model.ChatMessage
+import com.example.domain.model.CloudSyncStatus
 import com.example.domain.model.Note
 import kotlinx.coroutines.flow.Flow
 import java.io.File
@@ -35,4 +36,27 @@ interface NoteRepository {
     fun getTranscriptFile(noteId: String): File?
     fun getSummaryFile(noteId: String): File?
     fun getAudioFile(noteId: String): File?
+
+    // Firebase Cloud Synchronization operations
+    suspend fun triggerCloudSync()
+    fun setupRealtimeSync()
+    suspend fun migrateUnassignedLocalNotesToUser(userId: String)
+    fun observeSyncStatus(): Flow<CloudSyncStatus>
+    fun retryFailedSync()
+    fun getUnassignedNotesCount(): Flow<Int>
+
+    /** Re-queues notes whose audio stayed local so it can upload after Drive authorization. */
+    fun retryLocalOnlyAudio()
+
+    /**
+     * Makes sure audio for [noteId] exists locally, downloading it from the cloud when
+     * needed. Returns the local file path or null when audio is unavailable.
+     */
+    suspend fun ensureAudioAvailable(noteId: String): String?
+
+    /**
+     * Re-reads the cloud document for [noteId] and merges its audio fields into the
+     * local row. Returns the effective cloud audio path (Drive or Firebase), if any.
+     */
+    suspend fun refreshCloudAudioInfo(noteId: String): String?
 }

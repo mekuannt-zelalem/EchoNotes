@@ -44,6 +44,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.CloudOff
+import com.example.ui.auth.AuthDialog
+import com.example.ui.auth.AuthViewModel
 import com.example.ui.settings.ApiKeySettingsDialog
 import com.example.ui.theme.ThemeManager
 import com.example.util.BiometricPromptManager
@@ -81,6 +87,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.model.Note
+import com.example.domain.model.CloudSyncStatus
 import com.example.ui.theme.StitchBackground
 import com.example.ui.theme.StitchCardOutline
 import com.example.ui.theme.StitchCyan
@@ -116,9 +123,14 @@ fun DashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val audioImportState by viewModel.audioImportState.collectAsState()
+    val syncStatus by viewModel.syncStatus.collectAsState()
+    val isOnline by viewModel.isOnline.collectAsState()
     val currentContext = androidx.compose.ui.platform.LocalContext.current
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
+    val authViewModel = remember { AuthViewModel(viewModel.repository) }
+    val currentUser by authViewModel.currentUser.collectAsState()
     val audioPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -128,6 +140,13 @@ fun DashboardScreen(
     if (showApiKeyDialog) {
         ApiKeySettingsDialog(
             onDismissRequest = { showApiKeyDialog = false }
+        )
+    }
+
+    if (showAuthDialog) {
+        AuthDialog(
+            viewModel = authViewModel,
+            onDismiss = { showAuthDialog = false }
         )
     }
 
@@ -251,6 +270,17 @@ fun DashboardScreen(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
+                        onClick = { showAuthDialog = true },
+                        modifier = Modifier.testTag("auth_account_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccountCircle,
+                            contentDescription = "Cloud Account & Sync",
+                            tint = if (currentUser != null) StitchGreen else StitchCyan,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    IconButton(
                         onClick = { showApiKeyDialog = true },
                         modifier = Modifier.testTag("dashboard_api_key_button")
                     ) {
@@ -285,6 +315,16 @@ fun DashboardScreen(
                     }
                 }
             }
+
+            CloudSyncStatusBanner(
+                status = syncStatus,
+                isOnline = isOnline,
+                onSignIn = { showAuthDialog = true },
+                onSyncNow = viewModel::syncNow,
+                onRetry = viewModel::retryFailedSync
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -633,6 +673,148 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun CloudSyncStatusBanner(
+    status: CloudSyncStatus,
+    isOnline: Boolean,
+    onSignIn: () -> Unit,
+    onSyncNow: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val signedIn = status.isSignedIn
+    val hasFailures = status.failedUploads > 0
+    val busy = status.isSyncing || status.pendingUploads > 0 || status.pendingDeletions > 0
+
+    val title: String
+    val subtitle: String
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val tint: Color
+    val container: Color
+
+    when {
+        !signedIn -> {
+            icon = Icons.Default.CloudOff
+            tint = StitchTextSecondary
+            container = StitchSurface
+            title = "Cloud sync is off"
+            subtitle = if (!status.isFirebaseConfigured) {
+                "Firebase is not configured in this build"
+            } else {
+                "Sign in to see your notes on every device"
+            }
+        }
+
+        !isOnline -> {
+            icon = Icons.Default.CloudOff
+            tint = StitchTextMuted
+            container = StitchSurface
+            title = "Offline"
+            subtitle = "Recordings are saved locally and upload when you reconnect"
+        }
+
+        hasFailures -> {
+            icon = Icons.Default.CloudOff
+            tint = StitchRed
+            container = StitchRedContainer
+            title = "${status.failedUploads} upload${if (status.failedUploads == 1) "" else "s"} failed"
+            subtitle = status.lastError ?: "Tap retry to upload again"
+        }
+
+        status.lastError != null -> {
+            icon = Icons.Default.CloudOff
+            tint = StitchRed
+            container = StitchRedContainer
+            title = "Cloud sync issue"
+            subtitle = status.lastError ?: "Check your connection and try again"
+        }
+
+        busy -> {
+            icon = Icons.Default.CloudUpload
+            tint = StitchCyan
+            container = StitchCyanContainer
+            title = if (status.isSyncing) "Syncing your notes…" else "Waiting to sync"
+            subtitle = buildString {
+                append("${status.pendingUploads} pending")
+                if (status.pendingDeletions > 0) append(" • ${status.pendingDeletions} to delete")
+            }
+        }
+
+        else -> {
+            icon = Icons.Default.CloudDone
+            tint = StitchGreen
+            container = StitchGreenContainer
+            title = "All notes synced"
+            subtitle = status.email.ifBlank { "Cloud backup is up to date" }
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = container,
+        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .testTag("cloud_sync_banner")
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (busy && isOnline && signedIn && !hasFailures) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    color = tint,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = tint
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = StitchTextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            when {
+                !signedIn -> TextButton(onClick = onSignIn) {
+                    Text("Sign in", color = StitchCyan, fontSize = 12.sp)
+                }
+
+                hasFailures -> TextButton(onClick = onRetry) {
+                    Text("Retry", color = StitchRed, fontSize = 12.sp)
+                }
+
+                status.lastError != null -> TextButton(onClick = onSyncNow) {
+                    Text("Retry", color = StitchRed, fontSize = 12.sp)
+                }
+
+                !status.isSyncing && isOnline -> TextButton(onClick = onSyncNow) {
+                    Text("Sync", color = StitchCyan, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun StitchNoteCard(
     note: Note,
     onClick: () -> Unit,
@@ -682,6 +864,36 @@ fun StitchNoteCard(
                             imageVector = Icons.Default.Lock,
                             contentDescription = "Protected note",
                             tint = StitchCyan,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    // Cloud Sync status badge
+                    val syncIcon = when (note.syncState) {
+                        "SYNCED" -> Icons.Default.CloudDone
+                        "PENDING_UPLOAD", "SYNCING" -> Icons.Default.CloudUpload
+                        "PENDING_DELETE" -> Icons.Default.Delete
+                        else -> Icons.Default.CloudOff
+                    }
+                    val syncTint = when (note.syncState) {
+                        "SYNCED" -> StitchGreen
+                        "FAILED" -> StitchRed
+                        "PENDING_DELETE" -> StitchTextMuted
+                        "PENDING_UPLOAD", "SYNCING" -> StitchCyan
+                        else -> StitchTextMuted
+                    }
+                    if (note.syncState == "SYNCING") {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = StitchCyan,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = syncIcon,
+                            contentDescription = "Cloud Sync Status: ${note.syncState}" +
+                                if (note.audioUploadStatus.isNotBlank()) ", audio ${note.audioUploadStatus}" else "",
+                            tint = syncTint,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -834,6 +1046,7 @@ fun StitchNoteCard(
                                     note.isLocked -> "Protected"
                                     note.summary.isNotBlank() -> "AI Summarized"
                                     note.transcript.isNotBlank() -> "Transcribed"
+                                    note.audioUploadStatus == "LOCAL_ONLY" -> "Audio local only"
                                     else -> "Audio Saved"
                                 },
                                 fontSize = 11.sp,

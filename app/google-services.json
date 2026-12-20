@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "913705707171",
+    "project_id": "echonotes-a17ab",
+    "storage_bucket": "echonotes-a17ab.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:913705707171:android:0569dcbb02adb451bb4116",
+        "android_client_info": {
+          "package_name": "com.aistudio.echonotes.kzvbx"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "913705707171-15d5ug04n1coli72clqjcfa71mb4jubm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdPG2tER3DmHSYEy9a5b1pSnu12FlK8F0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "913705707171-15d5ug04n1coli72clqjcfa71mb4jubm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

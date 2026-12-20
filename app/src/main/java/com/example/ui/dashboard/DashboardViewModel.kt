@@ -8,11 +8,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.files.FileStorageManager
 import com.example.data.local.preferences.UserPreferencesManager
+import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.data.speech.BackgroundTranscriptionManager
 import com.example.domain.model.ActionItem
+import com.example.domain.model.CloudSyncStatus
 import com.example.domain.model.Note
 import com.example.domain.repository.AiIntelligenceRepository
 import com.example.domain.repository.NoteRepository
+import com.example.util.ConnectivityObserver
+import com.example.util.NetworkUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +47,7 @@ data class AudioImportUiState(
 
 class DashboardViewModel(
     private val context: Context,
-    private val repository: NoteRepository,
+    val repository: NoteRepository,
     private val aiRepository: AiIntelligenceRepository
 ) : ViewModel() {
 
@@ -84,13 +88,46 @@ class DashboardViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery
 
+    private val _isOnline = MutableStateFlow(NetworkUtils.isOnline(context))
+    val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+
+    val syncStatus: StateFlow<CloudSyncStatus> = combine(
+        repository.observeSyncStatus(),
+        _isOnline
+    ) { status, online ->
+        status.copy(isOnline = online)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = FirebaseAuthManager.getInstance().let { auth ->
+            CloudSyncStatus(
+                isSignedIn = auth.isLoggedIn,
+                userId = auth.currentUserId,
+                email = auth.userEmail,
+                isFirebaseConfigured = auth.isConfigured,
+                isOnline = NetworkUtils.isOnline(context)
+            )
+        }
+    )
+
     val categories = listOf("All", "Meetings", "Ideas", "Tasks", "Personal")
 
     init {
         seedInitialStitchNotesIfEmpty()
+        viewModelScope.launch {
+            ConnectivityObserver(context).observe().collect { online ->
+                _isOnline.value = online
+            }
+        }
     }
 
     private fun seedInitialStitchNotesIfEmpty() {
+        // Demo notes must never be written into a real user's cloud account, and a
+        // production (Firebase-configured) build should not seed mock content at all.
+        val auth = FirebaseAuthManager.getInstance()
+        if (auth.isLoggedIn || auth.isConfigured) {
+            return
+        }
         val alreadySeeded = prefs.getBoolean("has_seeded_initial_notes", false)
         if (alreadySeeded) {
             return
@@ -341,6 +378,16 @@ class DashboardViewModel(
         viewModelScope.launch {
             repository.deleteNote(noteId)
         }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            repository.triggerCloudSync()
+        }
+    }
+
+    fun retryFailedSync() {
+        repository.retryFailedSync()
     }
 
     fun toggleNoteLock(noteId: String) {

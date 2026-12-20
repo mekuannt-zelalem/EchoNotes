@@ -686,6 +686,9 @@ fun NoteDetailScreen(
                 StitchAudioPlayerCard(
                     playerState = uiState.playerState,
                     durationSeconds = note.durationSeconds,
+                    isDownloadingAudio = uiState.isDownloadingAudio,
+                    isAudioUnavailable = uiState.isAudioUnavailable,
+                    onRetryAudio = { viewModel.retryAudioFromCloud() },
                     onTogglePlay = { viewModel.togglePlayPause() },
                     onSeekTo = { progress -> viewModel.seekTo(progress) },
                     onReplay10s = { viewModel.replay10s() },
@@ -1054,6 +1057,9 @@ fun NoteDetailScreen(
 fun StitchAudioPlayerCard(
     playerState: com.example.data.audio.AudioPlayerState,
     durationSeconds: Long,
+    isDownloadingAudio: Boolean = false,
+    isAudioUnavailable: Boolean = false,
+    onRetryAudio: () -> Unit = {},
     onTogglePlay: () -> Unit,
     onSeekTo: (Float) -> Unit = {},
     onReplay10s: () -> Unit = {},
@@ -1084,6 +1090,7 @@ fun StitchAudioPlayerCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onReplay10s,
+                        enabled = !isAudioUnavailable && !isDownloadingAudio,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
@@ -1101,26 +1108,44 @@ fun StitchAudioPlayerCard(
                             .size(46.dp)
                             .clip(CircleShape)
                             .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(StitchPurple, StitchPurpleGradientEnd)
-                                )
+                                if (isAudioUnavailable) {
+                                    Brush.horizontalGradient(
+                                        listOf(StitchSurfaceVariant, StitchSurfaceVariant)
+                                    )
+                                } else {
+                                    Brush.horizontalGradient(
+                                        listOf(StitchPurple, StitchPurpleGradientEnd)
+                                    )
+                                }
                             )
-                            .clickable(onClick = onTogglePlay)
+                            .clickable(
+                                enabled = !isDownloadingAudio && !isAudioUnavailable,
+                                onClick = onTogglePlay
+                            )
                             .testTag("play_pause_audio_button"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (playerState.isPlaying) "Pause Audio" else "Play Audio",
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        if (isDownloadingAudio) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (playerState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (playerState.isPlaying) "Pause Audio" else "Play Audio",
+                                tint = if (isAudioUnavailable) StitchTextMuted else Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(6.dp))
 
                     IconButton(
                         onClick = onSkip10s,
+                        enabled = !isAudioUnavailable && !isDownloadingAudio,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
@@ -1159,6 +1184,7 @@ fun StitchAudioPlayerCard(
             Slider(
                 value = progress,
                 onValueChange = onSeekTo,
+                enabled = !isAudioUnavailable && !isDownloadingAudio,
                 modifier = Modifier.fillMaxWidth(),
                 colors = SliderDefaults.colors(
                     thumbColor = StitchCyan,
@@ -1166,6 +1192,23 @@ fun StitchAudioPlayerCard(
                     inactiveTrackColor = StitchSurfaceVariant
                 )
             )
+
+            if (isAudioUnavailable) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Audio stays on the device that recorded it and isn't available here.",
+                        modifier = Modifier.weight(1f),
+                        fontSize = 11.sp,
+                        color = StitchTextMuted
+                    )
+                    TextButton(onClick = onRetryAudio) {
+                        Text("Check cloud", fontSize = 11.sp, color = StitchCyan)
+                    }
+                }
+            }
         }
     }
 }

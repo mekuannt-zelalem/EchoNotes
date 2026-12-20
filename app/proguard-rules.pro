@@ -19,4 +19,9 @@
 # Keep Moshi / Retrofit Gemini models
 -keep class com.example.data.ai.** { *; }
 -keepclassmembers class com.example.data.ai.** { *; }
+
+# Moshi is used reflectively for JSON stored in Room columns (cloud sync).
+-keep class com.example.data.local.db.ActionItemJson { *; }
+-keepclassmembers class com.example.data.local.db.ActionItemJson { *; }
+
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
