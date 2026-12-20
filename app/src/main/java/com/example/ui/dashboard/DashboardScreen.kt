@@ -102,6 +102,8 @@ import com.example.ui.theme.StitchTextSecondary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ui.components.BottomNavigationBar
+import com.example.ui.navigation.Screen
 
 @Composable
 fun DashboardScreen(
@@ -109,7 +111,8 @@ fun DashboardScreen(
     onNavigateToRecord: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToTasks: () -> Unit
+    onNavigateToTasks: () -> Unit,
+    onNavigate: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val audioImportState by viewModel.audioImportState.collectAsState()
@@ -135,6 +138,12 @@ fun DashboardScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
         containerColor = StitchBackground,
+        bottomBar = {
+            BottomNavigationBar(
+                currentRoute = Screen.Dashboard.route,
+                onNavigate = onNavigate
+            )
+        },
         floatingActionButton = {
             // Glowing Gradient "Record Note" Pill Button matching Stitch
             Box(
