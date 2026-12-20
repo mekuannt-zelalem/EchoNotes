@@ -30,7 +30,7 @@ object NoteExporter {
         return clean.ifBlank { "EchoNote" }
     }
 
-    fun exportToPdf(context: Context, note: Note): Uri {
+    fun exportToPdf(context: Context, note: Note, translatedTranscript: String = ""): Uri {
         val pdfDocument = PdfDocument()
         val pageWidth = 595 // A4 width in points
         val pageHeight = 842 // A4 height in points
@@ -213,9 +213,20 @@ object NoteExporter {
         // --- TRANSCRIPT ---
         if (note.transcript.isNotBlank()) {
             checkNewPage(24f)
-            canvas.drawText("FULL TRANSCRIPT", marginLeft, y, sectionPaint)
+            canvas.drawText("FULL TRANSCRIPT (ORIGINAL)", marginLeft, y, sectionPaint)
             y += 16f
             drawWrappedText(note.transcript, bodyPaint)
+            y += 12f
+        }
+
+        // --- BILINGUAL DUAL TRANSLATION ---
+        val translationText = translatedTranscript.ifBlank { FileStorageManager(context).readTranslation(note.id) }
+        if (translationText.isNotBlank()) {
+            checkNewPage(24f)
+            canvas.drawText("BILINGUAL DUAL TRANSLATION (TRANSLATED)", marginLeft, y, sectionPaint)
+            y += 16f
+            drawWrappedText(translationText, bodyPaint)
+            y += 12f
         }
 
         pdfDocument.finishPage(page)
@@ -230,8 +241,9 @@ object NoteExporter {
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
-    fun exportToMarkdown(context: Context, note: Note): Uri {
+    fun exportToMarkdown(context: Context, note: Note, translatedTranscript: String = ""): Uri {
         val dateStr = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()).format(Date(note.timestamp))
+        val translationText = translatedTranscript.ifBlank { FileStorageManager(context).readTranslation(note.id) }
         val content = buildString {
             appendLine("# ${note.title}")
             appendLine("**Category:** ${note.category} | **Date:** $dateStr | **Duration:** ${note.formattedDuration}")
@@ -255,8 +267,13 @@ object NoteExporter {
                 appendLine()
             }
             if (note.transcript.isNotBlank()) {
-                appendLine("## Transcript")
+                appendLine("## Transcript (Original)")
                 appendLine(note.transcript)
+                appendLine()
+            }
+            if (translationText.isNotBlank()) {
+                appendLine("## Bilingual Dual Translation (Translated)")
+                appendLine(translationText)
                 appendLine()
             }
         }
@@ -268,8 +285,9 @@ object NoteExporter {
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
-    fun exportToTxt(context: Context, note: Note): Uri {
+    fun exportToTxt(context: Context, note: Note, translatedTranscript: String = ""): Uri {
         val dateStr = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()).format(Date(note.timestamp))
+        val translationText = translatedTranscript.ifBlank { FileStorageManager(context).readTranslation(note.id) }
         val content = buildString {
             appendLine("=== ${note.title.uppercase()} ===")
             appendLine("Category: ${note.category}")
@@ -296,8 +314,13 @@ object NoteExporter {
                 appendLine()
             }
             if (note.transcript.isNotBlank()) {
-                appendLine("--- FULL TRANSCRIPT ---")
+                appendLine("--- FULL TRANSCRIPT (ORIGINAL) ---")
                 appendLine(note.transcript)
+                appendLine()
+            }
+            if (translationText.isNotBlank()) {
+                appendLine("--- BILINGUAL DUAL TRANSLATION (TRANSLATED) ---")
+                appendLine(translationText)
                 appendLine()
             }
         }
