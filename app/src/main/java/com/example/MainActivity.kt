@@ -41,6 +41,8 @@ import com.example.ui.tasks.TasksScreen
 import com.example.ui.tasks.TasksViewModel
 import com.example.ui.trash.TrashScreen
 import com.example.ui.trash.TrashViewModel
+import com.example.ui.study.AiStudyAssistantScreen
+import com.example.ui.translation.TranslationScreen
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -144,7 +146,8 @@ fun EchoNotesApp(
                     navController.navigate(Screen.NoteDetail.createRoute(noteId))
                 },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
-                onNavigateToTasks = { navController.navigate(Screen.Tasks.route) }
+                onNavigateToTasks = { navController.navigate(Screen.Tasks.route) },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
@@ -256,6 +259,22 @@ fun EchoNotesApp(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToNote = { id -> navController.navigate(Screen.NoteDetail.createRoute(id)) }
+            )
+        }
+
+        // 8. AI Study Assistant Screen
+        composable(Screen.AiStudyAssistant.route) {
+            AiStudyAssistantScreen(
+                currentRoute = Screen.AiStudyAssistant.route,
+                onNavigate = { route -> navController.navigate(route) }
+            )
+        }
+
+        // 9. Translation Screen
+        composable(Screen.Translation.route) {
+            TranslationScreen(
+                currentRoute = Screen.Translation.route,
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
     }
