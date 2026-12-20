@@ -182,6 +182,30 @@ The client never contains service-account credentials.
 
 The rules live in `SyncConflictResolver` and are unit-tested.
 
+## Google Sign-In
+
+- Enable **Google** under Authentication → Sign-in method.
+- Register the SHA-1 and SHA-256 of every signing key (debug and release) in
+  Project settings → Your apps → Android app.
+- The app uses Android Credential Manager and the web OAuth client that the
+  Google Services plugin generates as `default_web_client_id`.
+- A fresh Google ID token is requested for every sign-in attempt; nothing is cached.
+
+## Password reset
+
+- **Forgot Password?** is available on the login dialog. The confirmation is
+  always generic so it never reveals whether an email is registered.
+- The reset email's action link is handled in-app when it matches
+  `https://<project>.firebaseapp.com/__/auth/action` (see `AndroidManifest.xml`).
+  If the Firebase project changes, update both hosts in the intent filter
+  (`*.firebaseapp.com` and `*.web.app`).
+- The reset screen verifies the `oobCode` before showing the form and calls
+  `confirmPasswordReset(code, newPassword)`. Passwords are never stored locally
+  or in Firestore.
+- Google-only accounts should keep using Google Sign-In; password recovery applies
+  to accounts that have the Email/Password provider. The app never merges accounts
+  by matching email addresses.
+
 ## Existing recordings migration
 
 Local notes created while signed out belong to the guest workspace. After signing in:

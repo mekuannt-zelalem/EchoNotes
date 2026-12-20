@@ -53,4 +53,10 @@ interface NoteRepository {
      * needed. Returns the local file path or null when audio is unavailable.
      */
     suspend fun ensureAudioAvailable(noteId: String): String?
+
+    /**
+     * Re-reads the cloud document for [noteId] and merges its audio fields into the
+     * local row. Returns the effective cloud audio path (Drive or Firebase), if any.
+     */
+    suspend fun refreshCloudAudioInfo(noteId: String): String?
 }

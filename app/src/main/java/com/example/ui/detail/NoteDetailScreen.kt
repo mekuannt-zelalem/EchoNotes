@@ -683,6 +683,7 @@ fun NoteDetailScreen(
                     durationSeconds = note.durationSeconds,
                     isDownloadingAudio = uiState.isDownloadingAudio,
                     isAudioUnavailable = uiState.isAudioUnavailable,
+                    onRetryAudio = { viewModel.retryAudioFromCloud() },
                     onTogglePlay = { viewModel.togglePlayPause() }
                 )
 
@@ -1031,6 +1032,7 @@ fun StitchAudioPlayerCard(
     durationSeconds: Long,
     isDownloadingAudio: Boolean = false,
     isAudioUnavailable: Boolean = false,
+    onRetryAudio: () -> Unit = {},
     onTogglePlay: () -> Unit
 ) {
     Card(
@@ -1138,12 +1140,22 @@ fun StitchAudioPlayerCard(
         }
 
         if (isAudioUnavailable) {
-            Text(
-                text = "Audio stays on the device that recorded it and isn't available here.",
-                modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
-                fontSize = 11.sp,
-                color = StitchTextMuted
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 6.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Audio stays on the device that recorded it and isn't available here.",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 11.sp,
+                    color = StitchTextMuted
+                )
+                TextButton(onClick = onRetryAudio) {
+                    Text("Check cloud", fontSize = 11.sp, color = StitchCyan)
+                }
+            }
         }
         }
     }

@@ -54,6 +54,7 @@ class NoteDetailViewModel(
     val uiState: StateFlow<NoteDetailUiState> = _uiState.asStateFlow()
 
     private var audioDownloadJob: Job? = null
+    private val audioRepairAttempted = mutableSetOf<String>()
 
     init {
         _uiState.value = _uiState.value.copy(
@@ -86,6 +87,10 @@ class NoteDetailViewModel(
                         }
                     } else {
                         ensureAudioAvailable(note)
+                    }
+
+                    if (!hasLocalAudio(note) && !hasCloudAudio(note) && note.userId.isNotBlank()) {
+                        repairAudioFromCloud(note)
                     }
                 }
             }
@@ -124,6 +129,44 @@ class NoteDetailViewModel(
 
     private fun hasCloudAudio(note: Note): Boolean =
         note.remoteAudioUrl.isNotBlank() || note.audioStoragePath.isNotBlank()
+
+    fun retryAudioFromCloud() {
+        val note = _uiState.value.note ?: return
+        audioRepairAttempted.remove(note.id)
+        repairAudioFromCloud(note)
+    }
+
+    private fun repairAudioFromCloud(note: Note) {
+        if (!audioRepairAttempted.add(note.id)) return
+        if (audioDownloadJob?.isActive == true) return
+
+        audioDownloadJob = viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isDownloadingAudio = true)
+            try {
+                val storagePath = noteRepository.refreshCloudAudioInfo(note.id)
+                if (storagePath != null) {
+                    if (DriveRepository.isDrivePath(storagePath)) {
+                        val drive = DriveRepository.getInstance(context)
+                        val uid = FirebaseAuthManager.getInstance().currentUserId
+                        if (drive.currentToken(uid) == null) {
+                            context.findActivity()?.let {
+                                drive.ensureToken(it, uid, interactive = true)
+                            }
+                        }
+                    }
+                    val path = noteRepository.ensureAudioAvailable(note.id)
+                    if (path != null) {
+                        audioPlayerManager.loadAudio(File(path))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            } finally {
+                _uiState.value = _uiState.value.copy(isDownloadingAudio = false)
+            }
+        }
+    }
 
     private fun ensureAudioAvailable(note: Note) {
         if (note.remoteAudioUrl.isBlank() && note.audioStoragePath.isBlank()) return

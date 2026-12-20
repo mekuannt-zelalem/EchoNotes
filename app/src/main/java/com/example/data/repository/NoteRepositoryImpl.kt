@@ -453,8 +453,33 @@ class NoteRepositoryImpl(
         SyncWorker.enqueue(context, userId)
     }
 
-    override suspend fun ensureAudioAvailable(noteId: String): String? {
-        val note = getNoteByIdSync(noteId) ?: return null
+    override suspend fun refreshCloudAudioInfo(noteId: String): String? {
+        val userId = authManager.currentUserId
+        if (userId.isBlank()) return null
+
+        val local = database.noteDao().getNoteByIdSyncForUser(noteId, userId) ?: return null
+        val remote = syncManager.getNoteFromCloud(userId, noteId)
+            ?: return local.audioStoragePath.takeIf { it.isNotBlank() }
+
+        if (remote.audioStoragePath.isNotBlank()) {
+            // Never let an older cloud copy replace audio uploaded by this device.
+            val localIsNewer =
+                local.audioStoragePath.isNotBlank() && local.updatedAt > remote.updatedAt
+            if (!localIsNewer) {
+                database.noteDao().updateCloudAudioInfo(
+                    id = noteId,
+                    storagePath = remote.audioStoragePath,
+                    remoteUrl = remote.remoteAudioUrl,
+                    fileSize = remote.fileSize,
+                    uploadStatus = remote.audioUploadStatus
+                )
+                return remote.audioStoragePath
+            }
+        }
+        return local.audioStoragePath.takeIf { it.isNotBlank() }
+    }
+
+    override suspend fun ensureAudioAvailable(noteId: String): String? {        val note = getNoteByIdSync(noteId) ?: return null
 
         val existingPath = note.audioFilePath
         if (existingPath.isNotBlank() && withContext(Dispatchers.IO) {
@@ -571,14 +596,32 @@ class NoteRepositoryImpl(
         }
 
         val local = dao.getNoteByIdSync(remote.id)
+        var mergedAudioOnly = false
         if (local != null) {
             if (local.userId.isNotBlank() && local.userId != userId) return
+
+            // Audio is additive: merge it even when the note text conflicts, so a
+            // pending local edit can't hide a recording uploaded by another device.
+            if (remote.audioStoragePath.isNotBlank() &&
+                (local.audioStoragePath.isBlank() || remote.updatedAt > local.updatedAt)
+            ) {
+                dao.updateCloudAudioInfo(
+                    id = remote.id,
+                    storagePath = remote.audioStoragePath,
+                    remoteUrl = remote.remoteAudioUrl,
+                    fileSize = remote.fileSize,
+                    uploadStatus = remote.audioUploadStatus
+                )
+                mergedAudioOnly = true
+            }
+
             if (!SyncConflictResolver.shouldApplyRemote(
                     localUpdatedAt = local.updatedAt,
                     localSyncState = local.syncState,
                     remoteUpdatedAt = remote.updatedAt
                 )
             ) {
+                if (mergedAudioOnly) downloadAudioFor(remote)
                 return
             }
         }

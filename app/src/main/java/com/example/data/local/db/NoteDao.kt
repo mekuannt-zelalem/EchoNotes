@@ -100,6 +100,15 @@ interface NoteDao {
     @Query("UPDATE notes SET audioFilePath = :audioFilePath WHERE id = :id")
     suspend fun updateAudioFilePath(id: String, audioFilePath: String)
 
+    @Query("UPDATE notes SET audioStoragePath = :storagePath, remoteAudioUrl = :remoteUrl, fileSize = :fileSize, audioUploadStatus = :uploadStatus WHERE id = :id")
+    suspend fun updateCloudAudioInfo(
+        id: String,
+        storagePath: String,
+        remoteUrl: String,
+        fileSize: Long,
+        uploadStatus: String
+    )
+
     @Query("UPDATE notes SET userId = :userId, syncState = 'PENDING_UPLOAD', updatedAt = :updatedAt WHERE (userId = '' OR userId IS NULL) AND id NOT IN ('stitch_llm_demo', 'stitch_sprint_demo')")
     suspend fun assignUserIdToUnassignedNotes(userId: String, updatedAt: Long = System.currentTimeMillis())
 

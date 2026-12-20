@@ -1,7 +1,6 @@
 package com.example.data.remote.drive
 
 import android.accounts.Account
-import android.accounts.AccountManager
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -93,11 +92,9 @@ class DriveRepository private constructor(context: Context) {
             return@withLock null
         }
 
-        val linkedAccount = linkedEmail?.let { findGoogleAccount(it) }
-        if (linkedEmail != null && linkedAccount == null) {
-            Log.w(TAG, "Linked Google account $linkedEmail is not on this device")
-            return@withLock null
-        }
+        // Construct the Account directly: AccountManager requires GET_ACCOUNTS on
+        // modern Android, which would otherwise break silent refreshes.
+        val linkedAccount = linkedEmail?.let { Account(it, GOOGLE_ACCOUNT_TYPE) }
 
         val requestBuilder = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE)))
@@ -192,16 +189,6 @@ class DriveRepository private constructor(context: Context) {
         notifyAuthChanged()
     }
 
-    private fun findGoogleAccount(email: String): Account? {
-        return try {
-            AccountManager.get(appContext)
-                .getAccountsByType(GOOGLE_ACCOUNT_TYPE)
-                .firstOrNull { it.name.equals(email, ignoreCase = true) }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     private fun linkedEmailKey(firebaseUid: String): String = "linked_email_$firebaseUid"
 
     suspend fun uploadAudio(
@@ -213,6 +200,11 @@ class DriveRepository private constructor(context: Context) {
         val token = currentToken(firebaseUid) ?: return null
         val extension = SyncPaths.extensionOf(localFile.name)
         val name = "echonotes_${SyncPaths.sanitizeSegment(noteId)}_$version.$extension"
+
+        // Idempotent retry: reuse an object from an earlier interrupted attempt.
+        val existing = driveApi.listAppDataFiles(token).firstOrNull { it.name == name }
+        if (existing != null) return drivePath(existing.id, extension)
+
         val fileId = driveApi.uploadFile(
             accessToken = token,
             file = localFile,

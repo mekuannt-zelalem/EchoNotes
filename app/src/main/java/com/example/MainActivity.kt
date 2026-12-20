@@ -14,6 +14,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
@@ -27,6 +29,9 @@ import com.example.data.remote.drive.DriveRepository
 import com.example.data.remote.firebase.FirebaseAuthManager
 import com.example.data.repository.AiIntelligenceRepositoryImpl
 import com.example.data.repository.NoteRepositoryImpl
+import com.example.ui.auth.AuthLinkParser
+import com.example.ui.auth.PasswordResetScreen
+import com.example.ui.auth.PasswordResetViewModel
 import com.example.ui.chat.ChatWithNoteScreen
 import com.example.ui.chat.ChatWithNoteViewModel
 import com.example.ui.dashboard.DashboardScreen
@@ -47,15 +52,23 @@ import com.example.ui.tasks.TasksViewModel
 import com.example.ui.trash.TrashScreen
 import com.example.ui.trash.TrashViewModel
 import com.example.util.PermissionResultDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
+
+    private val passwordResetCode = MutableStateFlow<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
         ThemeManager.init(applicationContext)
         com.example.data.ai.GeminiAiClient.init(applicationContext)
+
+        // Credentials from a previous Firebase project are invalid here.
+        FirebaseAuthManager.getInstance().ensureProjectConsistency(applicationContext)
+        handleAuthIntent(intent)
 
         val noteRepository = NoteRepositoryImpl(applicationContext)
         val aiRepository = AiIntelligenceRepositoryImpl()
@@ -72,13 +85,37 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+            val resetCode by passwordResetCode.collectAsState()
+            val resetViewModel = remember { PasswordResetViewModel() }
+
             EchoNotesTheme(darkTheme = ThemeManager.isDarkTheme) {
-                EchoNotesApp(
-                    noteRepository = noteRepository,
-                    aiRepository = aiRepository
-                )
+                if (resetCode != null) {
+                    PasswordResetScreen(
+                        code = resetCode.orEmpty(),
+                        viewModel = resetViewModel,
+                        onBackToLogin = { passwordResetCode.value = null }
+                    )
+                } else {
+                    EchoNotesApp(
+                        noteRepository = noteRepository,
+                        aiRepository = aiRepository
+                    )
+                }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthIntent(intent)
+    }
+
+    private fun handleAuthIntent(intent: Intent?) {
+        val code = AuthLinkParser.parseResetCode(intent?.data?.toString()) ?: return
+        passwordResetCode.value = code
+        // Consume the link so activity recreation doesn't reopen the reset screen.
+        intent?.data = null
     }
 
     override fun onRequestPermissionsResult(

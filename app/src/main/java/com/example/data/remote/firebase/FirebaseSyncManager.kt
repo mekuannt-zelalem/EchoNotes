@@ -228,8 +228,7 @@ class FirebaseSyncManager(private val context: Context) {
         userId: String,
         noteId: String,
         deleteFirebaseAudio: Boolean = true
-    ): Boolean {
-        val firestore = firestore ?: return false
+    ): Boolean {        val firestore = firestore ?: return false
         if (userId.isBlank()) return false
         return try {
             val docRef = notesCollection(userId).document(noteId)
@@ -247,8 +246,20 @@ class FirebaseSyncManager(private val context: Context) {
         }
     }
 
-    fun listenToCloudNotes(
-        userId: String,
+    /** One-shot read used to repair a note whose audio fields didn't reach the device. */
+    suspend fun getNoteFromCloud(userId: String, noteId: String): Note? {
+        val firestore = firestore ?: return null
+        if (userId.isBlank() || noteId.isBlank()) return null
+        return try {
+            val doc = notesCollection(userId).document(noteId).get().await()
+            if (!doc.exists()) null else docToNote(doc, userId)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read cloud note $noteId", e)
+            null
+        }
+    }
+
+    fun listenToCloudNotes(        userId: String,
         onNoteReceived: (Note) -> Unit,
         onError: (String) -> Unit = {}
     ): ListenerRegistration? {
