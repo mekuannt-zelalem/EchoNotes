@@ -692,7 +692,8 @@ fun NoteDetailScreen(
                     onTogglePlay = { viewModel.togglePlayPause() },
                     onSeekTo = { progress -> viewModel.seekTo(progress) },
                     onReplay10s = { viewModel.replay10s() },
-                    onSkip10s = { viewModel.skip10s() }
+                    onSkip10s = { viewModel.skip10s() },
+                    onSpeedChange = { speed -> com.example.data.audio.GlobalAudioPlayer.setPlaybackSpeed(speed) }
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1063,7 +1064,8 @@ fun StitchAudioPlayerCard(
     onTogglePlay: () -> Unit,
     onSeekTo: (Float) -> Unit = {},
     onReplay10s: () -> Unit = {},
-    onSkip10s: () -> Unit = {}
+    onSkip10s: () -> Unit = {},
+    onSpeedChange: (Float) -> Unit = {}
 ) {
     val durationMs = if (playerState.durationMs > 0) playerState.durationMs else durationSeconds * 1000L
     val progress = if (durationMs > 0) (playerState.currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -1192,6 +1194,38 @@ fun StitchAudioPlayerCard(
                     inactiveTrackColor = StitchSurfaceVariant
                 )
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Speed:", fontSize = 11.sp, color = StitchTextSecondary)
+                val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+                var selectedSpeed by remember { mutableStateOf(1.0f) }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    speeds.forEach { speed ->
+                        val isSelected = selectedSpeed == speed
+                        Surface(
+                            modifier = Modifier.clickable {
+                                selectedSpeed = speed
+                                onSpeedChange(speed)
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isSelected) StitchPurple else StitchSurfaceVariant
+                        ) {
+                            Text(
+                                text = "${speed}x",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 11.sp,
+                                color = if (isSelected) Color.White else StitchTextSecondary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
 
             if (isAudioUnavailable) {
                 Row(
