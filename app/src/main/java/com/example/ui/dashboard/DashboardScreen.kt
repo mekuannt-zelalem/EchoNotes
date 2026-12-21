@@ -590,6 +590,54 @@ fun DashboardScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            val duplicatePairs by viewModel.duplicatePairs.collectAsState()
+            if (duplicatePairs.isNotEmpty()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = StitchPurpleContainer),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchPurple)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("⚠️", fontSize = 16.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Possible Duplicate Recordings (${duplicatePairs.size})",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchPurpleText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = duplicatePairs.first().reason,
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onNavigateToDetail(duplicatePairs.first().note2.id) },
+                                colors = ButtonDefaults.buttonColors(containerColor = StitchPurple),
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                            ) {
+                                Text("Review Duplicate", fontSize = 11.sp, color = Color.White)
+                            }
+                            TextButton(
+                                onClick = { viewModel.deleteNote(duplicatePairs.first().note2.id) },
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Text("Delete Duplicate", fontSize = 11.sp, color = StitchRed)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Notes List
             if (uiState.notes.isEmpty()) {
                 EmptyStitchNotesView(

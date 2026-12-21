@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ElectricBolt
@@ -336,6 +337,7 @@ fun NoteDetailScreen(
     var isTranscriptExpanded by remember { mutableStateOf(false) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showExportBottomSheet by remember { mutableStateOf(false) }
+    var showTrimDialog by remember { mutableStateOf(false) }
     var editingCueIndex by remember { mutableStateOf<Int?>(null) }
     var editingCueText by remember { mutableStateOf("") }
     var editingCueSpeaker by remember { mutableStateOf("") }
@@ -345,6 +347,17 @@ fun NoteDetailScreen(
     if (showApiKeyDialog) {
         ApiKeySettingsDialog(
             onDismissRequest = { showApiKeyDialog = false }
+        )
+    }
+
+    if (showTrimDialog && uiState.note != null) {
+        AudioTrimDialog(
+            totalDurationMs = if (uiState.playerState.durationMs > 0) uiState.playerState.durationMs else uiState.note!!.durationSeconds * 1000L,
+            onDismiss = { showTrimDialog = false },
+            onConfirmTrim = { startMs, endMs ->
+                showTrimDialog = false
+                viewModel.trimAudio(startMs, endMs)
+            }
         )
     }
 
@@ -693,7 +706,11 @@ fun NoteDetailScreen(
                     onSeekTo = { progress -> viewModel.seekTo(progress) },
                     onReplay10s = { viewModel.replay10s() },
                     onSkip10s = { viewModel.skip10s() },
+<<<<<<< HEAD
                     onSpeedChange = { speed -> com.example.data.audio.GlobalAudioPlayer.setPlaybackSpeed(speed) }
+=======
+                    onTrimAudio = { showTrimDialog = true }
+>>>>>>> 5eb1a42 (Added  smart recording  feature)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1065,7 +1082,11 @@ fun StitchAudioPlayerCard(
     onSeekTo: (Float) -> Unit = {},
     onReplay10s: () -> Unit = {},
     onSkip10s: () -> Unit = {},
+<<<<<<< HEAD
     onSpeedChange: (Float) -> Unit = {}
+=======
+    onTrimAudio: () -> Unit = {}
+>>>>>>> 5eb1a42 (Added  smart recording  feature)
 ) {
     val durationMs = if (playerState.durationMs > 0) playerState.durationMs else durationSeconds * 1000L
     val progress = if (durationMs > 0) (playerState.currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -1155,6 +1176,21 @@ fun StitchAudioPlayerCard(
                             contentDescription = "Forward 10 seconds",
                             tint = StitchCyan,
                             modifier = Modifier.size(22.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    IconButton(
+                        onClick = onTrimAudio,
+                        enabled = !isAudioUnavailable && !isDownloadingAudio,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCut,
+                            contentDescription = "Trim Audio",
+                            tint = StitchCyan,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -1634,4 +1670,90 @@ fun ExportOptionRow(
             }
         }
     }
+}
+
+@Composable
+fun AudioTrimDialog(
+    totalDurationMs: Long,
+    onDismiss: () -> Unit,
+    onConfirmTrim: (Long, Long) -> Unit
+) {
+    var startMs by remember { mutableStateOf(0f) }
+    var endMs by remember { mutableStateOf(totalDurationMs.toFloat().coerceAtLeast(1000f)) }
+
+    LaunchedEffect(totalDurationMs) {
+        if (totalDurationMs > 0) {
+            endMs = totalDurationMs.toFloat()
+        }
+    }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("✂️ Trim Audio Recording") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Select start and end time to trim unwanted beginning or ending parts.",
+                    fontSize = 13.sp,
+                    color = StitchTextSecondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Start: ${formatTrimTime(startMs.toLong())}  -  End: ${formatTrimTime(endMs.toLong())}",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = StitchCyan
+                )
+                Text(
+                    text = "Duration: ${formatTrimTime((endMs - startMs).toLong().coerceAtLeast(0L))}",
+                    fontSize = 12.sp,
+                    color = StitchTextMuted
+                )
+
+                Text("Start Time", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                androidx.compose.material3.Slider(
+                    value = startMs,
+                    onValueChange = { newValue ->
+                        if (newValue < endMs - 1000f) startMs = newValue
+                    },
+                    valueRange = 0f..(totalDurationMs.toFloat().coerceAtLeast(1000f))
+                )
+
+                Text("End Time", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                androidx.compose.material3.Slider(
+                    value = endMs,
+                    onValueChange = { newValue ->
+                        if (newValue > startMs + 1000f) endMs = newValue
+                    },
+                    valueRange = 0f..(totalDurationMs.toFloat().coerceAtLeast(1000f))
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmTrim(startMs.toLong(), endMs.toLong()) },
+                colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
+            ) {
+                Text("Save Trim", color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = StitchTextSecondary)
+            }
+        },
+        containerColor = StitchSurface,
+        shape = RoundedCornerShape(20.dp)
+    )
+}
+
+private fun formatTrimTime(ms: Long): String {
+    val sec = ms / 1000
+    val min = sec / 60
+    val s = sec % 60
+    val millis = (ms % 1000) / 100
+    return String.format("%02d:%02d.%d", min, s, millis)
 }

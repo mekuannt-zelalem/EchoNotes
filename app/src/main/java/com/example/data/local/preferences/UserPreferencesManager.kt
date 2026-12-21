@@ -33,6 +33,7 @@ class UserPreferencesManager(context: Context) {
         private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
         private const val KEY_SUBTITLE_TEXT_SIZE = "subtitle_text_size"
         private const val KEY_SUBTITLE_POSITION = "subtitle_position"
+        private const val KEY_RECORDING_COUNTDOWN = "recording_countdown"
 
         @Volatile
         private var instance: UserPreferencesManager? = null
@@ -205,5 +206,12 @@ class UserPreferencesManager(context: Context) {
     fun setSubtitlePosition(position: String) {
         require(position in setOf("top", "bottom")) { "Unsupported subtitle position: $position" }
         prefs.edit().putString(KEY_SUBTITLE_POSITION, position).apply()
+    }
+
+    fun getRecordingCountdown(): Int = prefs.getInt(KEY_RECORDING_COUNTDOWN, 0)
+
+    fun setRecordingCountdown(seconds: Int) {
+        require(seconds in setOf(0, 3, 5, 10)) { "Invalid recording countdown seconds: $seconds" }
+        prefs.edit().putInt(KEY_RECORDING_COUNTDOWN, seconds).apply()
     }
 }

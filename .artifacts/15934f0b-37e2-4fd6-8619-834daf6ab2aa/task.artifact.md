@@ -1,4 +1,6 @@
-- [ ] Create `AudioTrimUtils.kt` for trimming M4A/AAC and WAV audio files
-- [ ] Update `NoteDetailViewModel.kt` with `trimAudio` method and state handling
-- [ ] Add Trim Audio button and `AudioTrimDialog` in `NoteDetailScreen.kt`
-- [ ] Verify build successfully compiles with `./gradlew app:assembleDebug`
+- [x] Implement Smart Recording Countdown in `RecorderViewModel.kt` and `RecorderScreen.kt`
+- [x] Create `AudioTrimUtils.kt` for trimming M4A/AAC and WAV audio files
+- [x] Update `NoteDetailViewModel.kt` with `trimAudio` method and state handling
+- [x] Add Trim Audio button and `AudioTrimDialog` in `NoteDetailScreen.kt`
+- [x] Create `DuplicateDetectionUtils.kt` and add duplicate note detection & cleanup in `DashboardViewModel.kt` and `DashboardScreen.kt`
+- [x] Verify build successfully compiles with `./gradlew app:assembleDebug`

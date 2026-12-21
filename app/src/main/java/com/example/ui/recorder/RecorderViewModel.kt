@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 enum class RecordingState {
     IDLE,
+    COUNTDOWN,
     CONNECTING,
     RECORDING,
     PAUSED,
@@ -63,6 +64,8 @@ enum class TranscriptionMode {
 data class RecorderUiState(
     val state: RecordingState = RecordingState.IDLE,
     val durationSeconds: Long = 0L,
+    val countdownSeconds: Int = 0,
+    val countdownRemaining: Int = 0,
     val transcriptionMode: TranscriptionMode = TranscriptionMode.ACCURATE_STT,
     val liveTranscript: String = "",
     val partialTranscript: String = "",
@@ -139,11 +142,13 @@ class RecorderViewModel(
     private var partialTranslationJob: Job? = null
 
     init {
+        val savedCountdown = preferences.getRecordingCountdown()
         _uiState.value = _uiState.value.copy(
             subtitleLanguage = preferences.getSubtitleLanguage(),
             liveCaptionProvider = preferences.getLiveCaptionProvider(),
             translationEnabled = preferences.isLiveTranslationEnabled(),
             translationLanguage = preferences.getTranslationLanguage(),
+            countdownSeconds = savedCountdown,
             pendingRecording = recordingRecovery.getPending()
         )
         viewModelScope.launch {
@@ -650,8 +655,58 @@ class RecorderViewModel(
         }
     }
 
+    private var countdownJob: Job? = null
+
+    fun setCountdown(seconds: Int) {
+        preferences.setRecordingCountdown(seconds)
+        _uiState.value = _uiState.value.copy(countdownSeconds = seconds)
+    }
+
+    fun cancelCountdown() {
+        countdownJob?.cancel()
+        countdownJob = null
+        if (_uiState.value.state == RecordingState.COUNTDOWN) {
+            _uiState.value = _uiState.value.copy(
+                state = RecordingState.IDLE,
+                countdownRemaining = 0
+            )
+        }
+    }
+
     fun startRecording() {
         if (_uiState.value.state != RecordingState.IDLE) return
+        val countdown = _uiState.value.countdownSeconds
+        if (countdown > 0) {
+            startCountdown(countdown)
+            return
+        }
+        startRecordingInternal()
+    }
+
+    private fun startCountdown(seconds: Int) {
+        countdownJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            state = RecordingState.COUNTDOWN,
+            countdownRemaining = seconds
+        )
+        countdownJob = viewModelScope.launch {
+            var remaining = seconds
+            while (remaining > 0 && isActive) {
+                delay(1000L)
+                remaining--
+                if (_uiState.value.state == RecordingState.COUNTDOWN) {
+                    _uiState.value = _uiState.value.copy(countdownRemaining = remaining)
+                } else {
+                    break
+                }
+            }
+            if (_uiState.value.state == RecordingState.COUNTDOWN) {
+                startRecordingInternal()
+            }
+        }
+    }
+
+    private fun startRecordingInternal() {
         // Stop any audio playing in the app immediately
         GlobalAudioPlayer.stopAndRelease()
 
