@@ -112,6 +112,15 @@ class DashboardViewModel(
 
     val categories = listOf("All", "Meetings", "Ideas", "Tasks", "Personal")
 
+    val duplicatePairs: StateFlow<List<com.example.data.ai.DuplicateDetectionUtils.DuplicatePair>> =
+        repository.getAllNotes().let { notesFlow ->
+            kotlinx.coroutines.flow.flow {
+                notesFlow.collect { notes ->
+                    emit(com.example.data.ai.DuplicateDetectionUtils.findDuplicates(notes))
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        }
+
     init {
         seedInitialStitchNotesIfEmpty()
         viewModelScope.launch {

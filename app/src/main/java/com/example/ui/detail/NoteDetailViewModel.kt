@@ -222,6 +222,47 @@ class NoteDetailViewModel(
         audioPlayerManager.seekTo(target)
     }
 
+    fun trimAudio(startTimeMs: Long, endTimeMs: Long) {
+        val currentNote = _uiState.value.note ?: return
+        val audioFile = resolveAudioFile(currentNote) ?: return
+        if (startTimeMs >= endTimeMs || endTimeMs <= 0L) {
+            _uiState.value = _uiState.value.copy(transcriptEditError = "Invalid trim range.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isRegeneratingAi = true, transcriptEditError = null)
+            try {
+                val extension = audioFile.extension.ifBlank { "m4a" }
+                val tempTrimmedFile = File(audioFile.parentFile, "${noteId}_trimmed.$extension")
+                val success = withContext(Dispatchers.IO) {
+                    com.example.data.audio.AudioTrimUtils.trimAudio(audioFile, tempTrimmedFile, startTimeMs, endTimeMs)
+                }
+                if (success && tempTrimmedFile.exists() && tempTrimmedFile.length() > 0) {
+                    audioPlayerManager.release()
+                    if (audioFile.exists()) audioFile.delete()
+                    tempTrimmedFile.renameTo(audioFile)
+
+                    val newDurationMs = endTimeMs - startTimeMs
+                    val updatedNote = currentNote.copy(
+                        durationSeconds = newDurationMs / 1000L,
+                        audioFilePath = audioFile.absolutePath,
+                        fileSize = audioFile.length()
+                    )
+                    noteRepository.updateNote(updatedNote)
+                    audioPlayerManager.loadAudio(audioFile)
+                    loadNote()
+                } else {
+                    _uiState.value = _uiState.value.copy(transcriptEditError = "Failed to trim audio.")
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(transcriptEditError = "Error trimming audio: ${e.message}")
+            } finally {
+                _uiState.value = _uiState.value.copy(isRegeneratingAi = false)
+            }
+        }
+    }
+
     fun seekToSubtitle(cue: SubtitleCue) {
         audioPlayerManager.seekTo(cue.startMs)
     }

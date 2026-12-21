@@ -390,6 +390,40 @@ fun RecorderScreen(
                     }
                 }
 
+                if (uiState.state == RecordingState.IDLE) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, RoundedCornerShape(16.dp))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val countdownOptions = listOf(0, 3, 5, 10)
+                        val countdownLabels = mapOf(0 to "⏱️ Off", 3 to "⏱️ 3s", 5 to "⏱️ 5s", 10 to "⏱️ 10s")
+                        countdownOptions.forEach { sec ->
+                            val isSelected = uiState.countdownSeconds == sec
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) StitchPurple else Color.Transparent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { viewModel.setCountdown(sec) }
+                            ) {
+                                Text(
+                                    text = countdownLabels[sec] ?: "$sec s",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else StitchTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING) {
@@ -606,6 +640,40 @@ fun RecorderScreen(
                     }
                 }
 
+                if (uiState.state == RecordingState.IDLE) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, RoundedCornerShape(16.dp))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val countdownOptions = listOf(0, 3, 5, 10)
+                        val countdownLabels = mapOf(0 to "⏱️ Off", 3 to "⏱️ 3s", 5 to "⏱️ 5s", 10 to "⏱️ 10s")
+                        countdownOptions.forEach { sec ->
+                            val isSelected = uiState.countdownSeconds == sec
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) StitchPurple else Color.Transparent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { viewModel.setCountdown(sec) }
+                            ) {
+                                Text(
+                                    text = countdownLabels[sec] ?: "$sec s",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else StitchTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (uiState.transcriptionMode == TranscriptionMode.ACCURATE_STT) {
@@ -626,6 +694,40 @@ fun RecorderScreen(
                         Text("-48 dB", fontSize = 11.sp, color = StitchTextMuted)
                         Text("PEAK: -6.2 dB", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StitchCyan)
                         Text("0 dB", fontSize = 11.sp, color = StitchTextMuted)
+                    }
+                }
+
+                if (uiState.state == RecordingState.IDLE) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, RoundedCornerShape(16.dp))
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val countdownOptions = listOf(0, 3, 5, 10)
+                        val countdownLabels = mapOf(0 to "⏱️ Off", 3 to "⏱️ 3s", 5 to "⏱️ 5s", 10 to "⏱️ 10s")
+                        countdownOptions.forEach { sec ->
+                            val isSelected = uiState.countdownSeconds == sec
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) StitchPurple else Color.Transparent,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { viewModel.setCountdown(sec) }
+                            ) {
+                                Text(
+                                    text = countdownLabels[sec] ?: "$sec s",
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else StitchTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -967,7 +1069,7 @@ fun RecorderScreen(
                             ) {
                                 Icon(
                                     imageVector = when (uiState.state) {
-                                        RecordingState.IDLE -> Icons.Default.Mic
+                                        RecordingState.IDLE, RecordingState.COUNTDOWN -> Icons.Default.Mic
                                         RecordingState.RECORDING -> Icons.Default.Pause
                                         else -> Icons.Default.PlayArrow
                                     },
@@ -980,7 +1082,7 @@ fun RecorderScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = when (uiState.state) {
-                                RecordingState.IDLE -> "Start"
+                                RecordingState.IDLE, RecordingState.COUNTDOWN -> "Start"
                                 RecordingState.CONNECTING -> "Connecting"
                                 RecordingState.RECORDING -> "Pause"
                                 RecordingState.PAUSED -> "Resume"
@@ -1099,6 +1201,51 @@ fun RecorderScreen(
                         color = StitchTextSecondary,
                         textAlign = TextAlign.Center
                     )
+                }
+            }
+        }
+
+        // Countdown overlay
+        if (uiState.state == RecordingState.COUNTDOWN) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.85f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Get Ready...",
+                        fontSize = 20.sp,
+                        color = StitchTextSecondary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(140.dp)
+                            .clip(CircleShape)
+                            .background(StitchPurpleContainer)
+                            .border(4.dp, StitchPurple, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${uiState.countdownRemaining}",
+                            fontSize = 64.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StitchPurpleText
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Button(
+                        onClick = { viewModel.cancelCountdown() },
+                        colors = ButtonDefaults.buttonColors(containerColor = StitchRedContainer)
+                    ) {
+                        Text("Cancel", color = StitchRed, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
