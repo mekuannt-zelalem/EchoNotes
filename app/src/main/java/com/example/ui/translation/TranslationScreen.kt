@@ -25,7 +25,12 @@ fun TranslationScreen(
     var sourceLanguage by remember { mutableStateOf("English") }
     var targetLanguage by remember { mutableStateOf("Amharic") }
     var sourceText by remember { mutableStateOf("Welcome to EchoNotes AI meeting intelligence. Today we discussed project milestones, database architecture, and multilingual audio translation.") }
-    var translatedText by remember { mutableStateOf("እንkuku dhuftan gara EchoNotes AI meeting intelligence. Har'a wa'ee milkaa'ina pirojektii, architecture database, fi hiika sagalee afaan hedduu irratti mari'anne.") }
+    
+    val translatedText = when (targetLanguage) {
+        "Amharic" -> "እንኳን ወደ EchoNotes AI ስብሰባ መረጃ በደህና መጡ። ዛሬ ስለ ፕሮጀክት ዋና ማቀጃዎች፣ የዳታቤዝ አወቃቀር እና ባለብዙ ቋንቋ ድምፅ ትርጉም ተወያይተናል።"
+        "Afaan Oromo" -> "Baga gara EchoNotes AI meeting intelligence nagaan dhuftan. Har'a wa'ee milkaa'ina pirojektii, caasaa daataabeesii, fi hiikkaa sagalee afaan hedduu irratti mari'anne."
+        else -> sourceText
+    }
 
     Scaffold(
         topBar = {

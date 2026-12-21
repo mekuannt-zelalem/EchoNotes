@@ -265,10 +265,20 @@ class NoteDetailViewModel(
     }
 
     fun seekToSubtitle(cue: SubtitleCue) {
+        val currentNote = _uiState.value.note ?: return
+        val audioFile = resolveAudioFile(currentNote)
+        if (audioFile != null && _uiState.value.playerState.currentFilePath != audioFile.absolutePath) {
+            audioPlayerManager.loadAudio(audioFile)
+        }
         audioPlayerManager.seekTo(cue.startMs)
     }
 
     fun playFromSubtitle(cue: SubtitleCue) {
+        val currentNote = _uiState.value.note ?: return
+        val audioFile = resolveAudioFile(currentNote)
+        if (audioFile != null && _uiState.value.playerState.currentFilePath != audioFile.absolutePath) {
+            audioPlayerManager.loadAudio(audioFile)
+        }
         audioPlayerManager.seekTo(cue.startMs)
         audioPlayerManager.play()
     }
