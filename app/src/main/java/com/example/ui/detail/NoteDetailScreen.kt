@@ -48,7 +48,9 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lightbulb
@@ -114,6 +116,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.audio.GlobalAudioPlayer
 import com.example.domain.model.ActionItem
 import com.example.domain.model.Note
 import com.example.domain.model.SubtitleCue
@@ -477,6 +480,25 @@ fun NoteDetailScreen(
                 },
                 actions = {
                     IconButton(
+                        onClick = viewModel::toggleFavorite,
+                        enabled = note != null,
+                        modifier = Modifier.testTag("detail_favorite_button")
+                    ) {
+                        Icon(
+                            imageVector = if (note?.isFavorite == true) {
+                                Icons.Default.Favorite
+                            } else {
+                                Icons.Outlined.FavoriteBorder
+                            },
+                            contentDescription = if (note?.isFavorite == true) {
+                                "Remove from Favorites"
+                            } else {
+                                "Add to Favorites"
+                            },
+                            tint = if (note?.isFavorite == true) StitchRed else StitchTextSecondary
+                        )
+                    }
+                    IconButton(
                         onClick = { showApiKeyDialog = true },
                         modifier = Modifier.testTag("detail_api_key_button")
                     ) {
@@ -706,11 +728,8 @@ fun NoteDetailScreen(
                     onSeekTo = { progress -> viewModel.seekTo(progress) },
                     onReplay10s = { viewModel.replay10s() },
                     onSkip10s = { viewModel.skip10s() },
-<<<<<<< HEAD
-                    onSpeedChange = { speed -> com.example.data.audio.GlobalAudioPlayer.setPlaybackSpeed(speed) }
-=======
+                    onSpeedChange = { speed -> GlobalAudioPlayer.setPlaybackSpeed(speed) },
                     onTrimAudio = { showTrimDialog = true }
->>>>>>> 5eb1a42 (Added  smart recording  feature)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -870,6 +889,14 @@ fun NoteDetailScreen(
                     )
                 }
                 uiState.lockError?.let { message ->
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = StitchRed,
+                        fontSize = 12.sp
+                    )
+                }
+                uiState.favoriteError?.let { message ->
                     Text(
                         text = message,
                         modifier = Modifier.padding(top = 8.dp),
@@ -1082,11 +1109,8 @@ fun StitchAudioPlayerCard(
     onSeekTo: (Float) -> Unit = {},
     onReplay10s: () -> Unit = {},
     onSkip10s: () -> Unit = {},
-<<<<<<< HEAD
-    onSpeedChange: (Float) -> Unit = {}
-=======
+    onSpeedChange: (Float) -> Unit = {},
     onTrimAudio: () -> Unit = {}
->>>>>>> 5eb1a42 (Added  smart recording  feature)
 ) {
     val durationMs = if (playerState.durationMs > 0) playerState.durationMs else durationSeconds * 1000L
     val progress = if (durationMs > 0) (playerState.currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f

@@ -42,7 +42,7 @@ class AppDatabaseMigrationTest {
     """.trimIndent()
 
     @Test
-    fun `migration 4 to 5 preserves notes and derives sync metadata`() {
+    fun `migrations 4 to 6 preserve notes and derive favorite metadata`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_4_5_test.db"
         context.deleteDatabase(dbName)
@@ -134,6 +134,14 @@ class AppDatabaseMigrationTest {
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sync_tombstones'"
             ).use { cursor ->
                 assertEquals(1, cursor.count)
+            }
+
+            AppDatabase.MIGRATION_5_6.migrate(db)
+            db.query("SELECT COUNT(*), MIN(isFavorite), MAX(isFavorite) FROM notes").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(2, cursor.getInt(0))
+                assertEquals(0, cursor.getInt(1))
+                assertEquals(0, cursor.getInt(2))
             }
         } finally {
             helper.close()

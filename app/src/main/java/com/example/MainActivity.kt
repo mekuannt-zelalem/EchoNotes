@@ -40,6 +40,7 @@ import com.example.ui.detail.NoteDetailScreen
 import com.example.ui.detail.NoteDetailViewModel
 import com.example.ui.edit.EditTranscriptScreen
 import com.example.ui.edit.EditTranscriptViewModel
+import com.example.ui.favorites.FavoritesScreen
 import com.example.ui.navigation.Screen
 import com.example.ui.recorder.RecorderScreen
 import com.example.ui.recorder.RecorderViewModel
@@ -223,6 +224,17 @@ fun EchoNotesApp(
                 },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToTasks = { navController.navigate(Screen.Tasks.route) },
+                onNavigate = { route -> navController.navigate(route) }
+            )
+        }
+
+        composable(Screen.Favorites.route) {
+            FavoritesScreen(
+                noteRepository = noteRepository,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToDetail = { noteId ->
+                    navController.navigate(Screen.NoteDetail.createRoute(noteId))
+                },
                 onNavigate = { route -> navController.navigate(route) }
             )
         }

@@ -335,6 +335,7 @@ class FirebaseSyncManager(private val context: Context) {
         "isDeleted" to note.isDeleted,
         "deletedAt" to note.deletedAt,
         "isLocked" to note.isLocked,
+        "isFavorite" to note.isFavorite,
         "userId" to userId,
         "schemaVersion" to 2
     )
@@ -380,6 +381,7 @@ class FirebaseSyncManager(private val context: Context) {
             isDeleted = doc.getBoolean("isDeleted") ?: false,
             deletedAt = doc.getLong("deletedAt") ?: 0L,
             isLocked = doc.getBoolean("isLocked") ?: false,
+            isFavorite = doc.getBoolean("isFavorite") ?: false,
             syncState = SyncConflictResolver.SYNC_SYNCED,
             remoteAudioUrl = remoteAudioUrl,
             updatedAt = doc.getLong("updatedAt") ?: 0L,

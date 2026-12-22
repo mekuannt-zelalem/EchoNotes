@@ -36,7 +36,8 @@ data class NoteDetailUiState(
     val subtitlePosition: String = "bottom",
     val lockError: String? = null,
     val isDownloadingAudio: Boolean = false,
-    val isAudioUnavailable: Boolean = false
+    val isAudioUnavailable: Boolean = false,
+    val favoriteError: String? = null
 )
 
 class NoteDetailViewModel(
@@ -357,6 +358,23 @@ class NoteDetailViewModel(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     lockError = "Could not ${if (isLocked) "protect" else "unlock"} this note: " +
+                        (e.localizedMessage ?: "Please try again.")
+                )
+            }
+        }
+    }
+
+    fun toggleFavorite() {
+        val note = _uiState.value.note ?: return
+        viewModelScope.launch {
+            try {
+                noteRepository.setNoteFavorite(note.id, !note.isFavorite)
+                _uiState.value = _uiState.value.copy(favoriteError = null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    favoriteError = "Could not update favorite: " +
                         (e.localizedMessage ?: "Please try again.")
                 )
             }

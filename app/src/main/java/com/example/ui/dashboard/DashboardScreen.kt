@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
@@ -685,6 +687,9 @@ fun DashboardScreen(
                                     viewModel.toggleNoteLock(note.id)
                                 }
                             },
+                            onToggleFavorite = {
+                                viewModel.setNoteFavorite(note.id, !note.isFavorite)
+                            },
                             onDelete = { noteToDelete = note }
                         )
                     }
@@ -867,6 +872,7 @@ fun StitchNoteCard(
     note: Note,
     onClick: () -> Unit,
     onToggleLock: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • hh:mm a", Locale.getDefault()) }
@@ -956,6 +962,25 @@ fun StitchNoteCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (note.isFavorite) {
+                                Icons.Default.Favorite
+                            } else {
+                                Icons.Outlined.FavoriteBorder
+                            },
+                            contentDescription = if (note.isFavorite) {
+                                "Remove from Favorites"
+                            } else {
+                                "Add to Favorites"
+                            },
+                            tint = if (note.isFavorite) StitchRed else StitchTextMuted,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                     IconButton(
                         onClick = onToggleLock,
                         modifier = Modifier.size(32.dp)
