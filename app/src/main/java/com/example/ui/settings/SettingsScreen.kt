@@ -76,8 +76,10 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Upload
 import com.example.data.ai.GeminiAiClient
+import com.example.data.local.preferences.UserPreferencesManager
 import com.example.data.remote.drive.DriveRepository
 import com.example.data.repository.NoteRepositoryImpl
 import com.example.domain.repository.NoteRepository
@@ -94,9 +96,11 @@ import com.example.domain.model.CloudSyncStatus
 fun SettingsScreen(
     noteRepository: NoteRepository,
     onNavigateBack: () -> Unit,
-    onNavigateToTrash: () -> Unit = {}
+    onNavigateToTrash: () -> Unit = {},
+    onNavigateToInterfaceScale: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val interfaceScale by UserPreferencesManager.getInstance(context).interfaceScale.collectAsState()
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
@@ -450,6 +454,77 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Display & Accessibility",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = StitchCyan
+                )
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onNavigateToInterfaceScale)
+                    .testTag("interface_scale_settings_row")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(StitchPurpleContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Tune,
+                                contentDescription = null,
+                                tint = StitchPurpleText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                "Interface Scale",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                "${interfaceScale.displayName} · Adjust text and layout size",
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        contentDescription = "Choose interface scale",
+                        tint = StitchTextMuted,
+                        modifier = Modifier.size(15.dp)
+                    )
                 }
             }
 

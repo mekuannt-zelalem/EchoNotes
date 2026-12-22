@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -20,6 +23,10 @@ class UserPreferencesManager(context: Context) {
 
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val _interfaceScale = MutableStateFlow(
+        InterfaceScale.fromPreference(prefs.getString(KEY_INTERFACE_SCALE, null))
+    )
+    val interfaceScale: StateFlow<InterfaceScale> = _interfaceScale.asStateFlow()
 
     companion object {
         private const val PREFS_NAME = "echonotes_user_prefs"
@@ -34,6 +41,7 @@ class UserPreferencesManager(context: Context) {
         private const val KEY_SUBTITLE_TEXT_SIZE = "subtitle_text_size"
         private const val KEY_SUBTITLE_POSITION = "subtitle_position"
         private const val KEY_RECORDING_COUNTDOWN = "recording_countdown"
+        private const val KEY_INTERFACE_SCALE = "interface_scale"
 
         @Volatile
         private var instance: UserPreferencesManager? = null
@@ -213,5 +221,10 @@ class UserPreferencesManager(context: Context) {
     fun setRecordingCountdown(seconds: Int) {
         require(seconds in setOf(0, 3, 5, 10)) { "Invalid recording countdown seconds: $seconds" }
         prefs.edit().putInt(KEY_RECORDING_COUNTDOWN, seconds).apply()
+    }
+
+    fun setInterfaceScale(scale: InterfaceScale) {
+        prefs.edit().putString(KEY_INTERFACE_SCALE, scale.preferenceValue).apply()
+        _interfaceScale.value = scale
     }
 }
