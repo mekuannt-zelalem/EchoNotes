@@ -8,6 +8,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -46,9 +48,12 @@ import com.example.ui.recorder.RecorderScreen
 import com.example.ui.recorder.RecorderViewModel
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.InterfaceScaleScreen
+import com.example.ui.settings.PerformanceAppearanceScreen
 import com.example.ui.splash.SplashScreen
 import com.example.ui.theme.EchoNotesTheme
+import com.example.ui.theme.LocalPerformanceAppearance
 import com.example.ui.theme.ThemeManager
+import com.example.data.local.preferences.AppAnimationMode
 import com.example.ui.tasks.TasksScreen
 import com.example.ui.tasks.TasksViewModel
 import com.example.ui.trash.TrashScreen
@@ -150,6 +155,7 @@ fun EchoNotesApp(
     aiRepository: AiIntelligenceRepositoryImpl
 ) {
     val navController = rememberNavController()
+    val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
 
     androidx.compose.runtime.DisposableEffect(navController) {
         val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, _, _ ->
@@ -167,40 +173,80 @@ fun EchoNotesApp(
         startDestination = Screen.Splash.route,
         modifier = Modifier.fillMaxSize(),
         enterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(animationSpec = tween(320))
+            when (animationMode) {
+                AppAnimationMode.OFF -> EnterTransition.None
+                AppAnimationMode.NORMAL -> slideInHorizontally(
+                    initialOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(animationSpec = tween(320))
+                AppAnimationMode.SMOOTH -> slideInHorizontally(
+                    initialOffsetX = { fullWidth -> (fullWidth * 0.12f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(animationSpec = tween(360))
+            }
         },
         exitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> -(fullWidth * 0.15f).toInt() },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ) + fadeOut(animationSpec = tween(280))
+            when (animationMode) {
+                AppAnimationMode.OFF -> ExitTransition.None
+                AppAnimationMode.NORMAL -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -(fullWidth * 0.15f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                ) + fadeOut(animationSpec = tween(280))
+                AppAnimationMode.SMOOTH -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> -(fullWidth * 0.12f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeOut(animationSpec = tween(320))
+            }
         },
         popEnterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { fullWidth -> -(fullWidth * 0.15f).toInt() },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(animationSpec = tween(320))
+            when (animationMode) {
+                AppAnimationMode.OFF -> EnterTransition.None
+                AppAnimationMode.NORMAL -> slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -(fullWidth * 0.15f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(animationSpec = tween(320))
+                AppAnimationMode.SMOOTH -> slideInHorizontally(
+                    initialOffsetX = { fullWidth -> -(fullWidth * 0.12f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(animationSpec = tween(360))
+            }
         },
         popExitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ) + fadeOut(animationSpec = tween(280))
+            when (animationMode) {
+                AppAnimationMode.OFF -> ExitTransition.None
+                AppAnimationMode.NORMAL -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> (fullWidth * 0.15f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    )
+                ) + fadeOut(animationSpec = tween(280))
+                AppAnimationMode.SMOOTH -> slideOutHorizontally(
+                    targetOffsetX = { fullWidth -> (fullWidth * 0.12f).toInt() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeOut(animationSpec = tween(320))
+            }
         }
     ) {
         // 0. Splash Screen
@@ -332,12 +378,21 @@ fun EchoNotesApp(
                 onNavigateToTrash = { navController.navigate(Screen.Trash.route) },
                 onNavigateToInterfaceScale = {
                     navController.navigate(Screen.InterfaceScale.route)
+                },
+                onNavigateToPerformanceAppearance = {
+                    navController.navigate(Screen.PerformanceAppearance.route)
                 }
             )
         }
 
         composable(Screen.InterfaceScale.route) {
             InterfaceScaleScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.PerformanceAppearance.route) {
+            PerformanceAppearanceScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

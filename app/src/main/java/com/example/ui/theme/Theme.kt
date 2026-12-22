@@ -65,16 +65,24 @@ fun EchoNotesTheme(
 ) {
     val colorScheme = if (darkTheme) StitchDarkColorScheme else StitchLightColorScheme
     val context = LocalContext.current
-    val scale by UserPreferencesManager.getInstance(context).interfaceScale.collectAsState()
+    val preferences = UserPreferencesManager.getInstance(context)
+    val scale by preferences.interfaceScale.collectAsState()
+    val batterySaverEnabled by preferences.batterySaverEnabled.collectAsState()
+    val animationMode by preferences.animationMode.collectAsState()
     val baseDensity = LocalDensity.current
     val scaledDensity = Density(
         density = baseDensity.density * scale.factor,
         fontScale = baseDensity.fontScale
     )
+    val performanceAppearance = PerformanceAppearanceState(
+        batterySaverEnabled = batterySaverEnabled,
+        animationMode = animationMode
+    )
 
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
-        LocalMinimumInteractiveComponentSize provides (48.dp / scale.factor)
+        LocalMinimumInteractiveComponentSize provides (48.dp / scale.factor),
+        LocalPerformanceAppearance provides performanceAppearance
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

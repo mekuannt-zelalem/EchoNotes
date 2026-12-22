@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Upload
@@ -97,7 +98,8 @@ fun SettingsScreen(
     noteRepository: NoteRepository,
     onNavigateBack: () -> Unit,
     onNavigateToTrash: () -> Unit = {},
-    onNavigateToInterfaceScale: () -> Unit = {}
+    onNavigateToInterfaceScale: () -> Unit = {},
+    onNavigateToPerformanceAppearance: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val interfaceScale by UserPreferencesManager.getInstance(context).interfaceScale.collectAsState()
@@ -253,6 +255,67 @@ fun SettingsScreen(
                             checkedTrackColor = StitchPurple
                         ),
                         modifier = Modifier.testTag("dark_mode_switch")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onNavigateToPerformanceAppearance)
+                    .testTag("performance_appearance_settings_row")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(StitchPurpleContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BatteryChargingFull,
+                                contentDescription = null,
+                                tint = StitchPurpleText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                "Performance & Appearance",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                "Battery saver and animation controls",
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        contentDescription = "Open performance and appearance settings",
+                        tint = StitchTextMuted,
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
