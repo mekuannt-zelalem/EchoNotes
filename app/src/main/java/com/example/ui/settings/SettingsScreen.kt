@@ -75,6 +75,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Upload
 import com.example.data.ai.GeminiAiClient
@@ -94,7 +95,8 @@ import com.example.domain.model.CloudSyncStatus
 fun SettingsScreen(
     noteRepository: NoteRepository,
     onNavigateBack: () -> Unit,
-    onNavigateToTrash: () -> Unit = {}
+    onNavigateToTrash: () -> Unit = {},
+    onNavigateToScreenTime: () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
@@ -450,6 +452,77 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Digital Wellbeing",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = StitchCyan
+                )
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onNavigateToScreenTime)
+                    .testTag("screen_time_settings_row")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(StitchPurpleContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccessTime,
+                                contentDescription = null,
+                                tint = StitchPurpleText,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                "Screen Time & Digital Wellbeing",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                "Review your daily and weekly app usage",
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                        contentDescription = "View screen time",
+                        tint = StitchTextMuted,
+                        modifier = Modifier.size(15.dp)
+                    )
                 }
             }
 

@@ -42,7 +42,7 @@ class AppDatabaseMigrationTest {
     """.trimIndent()
 
     @Test
-    fun `migrations 4 to 6 preserve notes and derive favorite metadata`() {
+    fun `migrations 4 to 7 preserve notes and create usage storage`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "migration_4_5_test.db"
         context.deleteDatabase(dbName)
@@ -142,6 +142,17 @@ class AppDatabaseMigrationTest {
                 assertEquals(2, cursor.getInt(0))
                 assertEquals(0, cursor.getInt(1))
                 assertEquals(0, cursor.getInt(2))
+            }
+
+            AppDatabase.MIGRATION_6_7.migrate(db)
+            db.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'app_usage_sessions'"
+            ).use { cursor ->
+                assertEquals(1, cursor.count)
+            }
+            db.query("SELECT COUNT(*) FROM notes").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(2, cursor.getInt(0))
             }
         } finally {
             helper.close()

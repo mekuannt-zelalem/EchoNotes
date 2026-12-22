@@ -27,8 +27,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.data.remote.drive.DriveRepository
 import com.example.data.remote.firebase.FirebaseAuthManager
+import com.example.data.local.db.AppDatabase
 import com.example.data.repository.AiIntelligenceRepositoryImpl
 import com.example.data.repository.NoteRepositoryImpl
+import com.example.data.usage.AppUsageTracker
 import com.example.ui.auth.AuthLinkParser
 import com.example.ui.auth.PasswordResetScreen
 import com.example.ui.auth.PasswordResetViewModel
@@ -45,6 +47,7 @@ import com.example.ui.navigation.Screen
 import com.example.ui.recorder.RecorderScreen
 import com.example.ui.recorder.RecorderViewModel
 import com.example.ui.settings.SettingsScreen
+import com.example.ui.screentime.ScreenTimeScreen
 import com.example.ui.splash.SplashScreen
 import com.example.ui.theme.EchoNotesTheme
 import com.example.ui.theme.ThemeManager
@@ -65,6 +68,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppUsageTracker.initialize(applicationContext)
 
         ThemeManager.init(applicationContext)
         com.example.data.ai.GeminiAiClient.init(applicationContext)
@@ -328,7 +332,15 @@ fun EchoNotesApp(
             SettingsScreen(
                 noteRepository = noteRepository,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToTrash = { navController.navigate(Screen.Trash.route) }
+                onNavigateToTrash = { navController.navigate(Screen.Trash.route) },
+                onNavigateToScreenTime = { navController.navigate(Screen.ScreenTime.route) }
+            )
+        }
+
+        composable(Screen.ScreenTime.route) {
+            ScreenTimeScreen(
+                usageSessionDao = AppDatabase.getInstance(navController.context).appUsageSessionDao(),
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
