@@ -101,6 +101,7 @@ class NoteRepositoryImpl(
         isDeleted = entity.isDeleted,
         deletedAt = entity.deletedAt,
         isLocked = entity.isLocked,
+        isFavorite = entity.isFavorite,
         syncState = entity.syncState,
         remoteAudioUrl = entity.remoteAudioUrl,
         updatedAt = entity.updatedAt,
@@ -131,6 +132,7 @@ class NoteRepositoryImpl(
             isDeleted = domain.isDeleted,
             deletedAt = domain.deletedAt,
             isLocked = domain.isLocked,
+            isFavorite = domain.isFavorite,
             syncState = domain.syncState,
             remoteAudioUrl = domain.remoteAudioUrl,
             updatedAt = if (domain.updatedAt > 0L) domain.updatedAt else System.currentTimeMillis(),
@@ -153,6 +155,12 @@ class NoteRepositoryImpl(
     override fun getAllNotes(): Flow<List<Note>> =
         userIdFlow.flatMapLatest { userId ->
             database.noteDao().getAllNotesForUser(userId)
+                .map { notes -> notes.map(::entityToDomain) }
+        }
+
+    override fun getFavoriteNotes(): Flow<List<Note>> =
+        userIdFlow.flatMapLatest { userId ->
+            database.noteDao().getFavoriteNotesForUser(userId)
                 .map { notes -> notes.map(::entityToDomain) }
         }
 
@@ -249,6 +257,17 @@ class NoteRepositoryImpl(
         val note = getNoteByIdSync(id) ?: return
         database.noteDao().setNoteLocked(id, isLocked)
         updateNote(note.copy(isLocked = isLocked))
+    }
+
+    override suspend fun setNoteFavorite(id: String, isFavorite: Boolean) {
+        val note = getNoteByIdSync(id) ?: return
+        database.noteDao().setNoteFavorite(id, isFavorite)
+        updateNote(note.copy(isFavorite = isFavorite))
+    }
+
+    override suspend fun toggleFavorite(id: String) {
+        val note = getNoteByIdSync(id) ?: return
+        setNoteFavorite(id, !note.isFavorite)
     }
 
     override suspend fun clearSubtitleCues(noteId: String) {

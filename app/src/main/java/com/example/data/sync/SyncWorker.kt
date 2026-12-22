@@ -281,6 +281,7 @@ class SyncWorker(
         isDeleted = entity.isDeleted,
         deletedAt = entity.deletedAt,
         isLocked = entity.isLocked,
+        isFavorite = entity.isFavorite,
         syncState = entity.syncState,
         remoteAudioUrl = entity.remoteAudioUrl,
         updatedAt = entity.updatedAt,

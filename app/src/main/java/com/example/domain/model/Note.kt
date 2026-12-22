@@ -16,6 +16,7 @@ data class Note(
     val isDeleted: Boolean = false,
     val deletedAt: Long = 0L,
     val isLocked: Boolean = false,
+    val isFavorite: Boolean = false,
     val syncState: String = "PENDING_UPLOAD",
     val remoteAudioUrl: String = "",
     val updatedAt: Long = System.currentTimeMillis(),

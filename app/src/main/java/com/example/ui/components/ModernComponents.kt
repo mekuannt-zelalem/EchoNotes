@@ -74,6 +74,7 @@ fun BottomNavigationBar(
 ) {
     val items = listOf(
         Triple("Home", Screen.Dashboard.route, Icons.Default.Home),
+        Triple("Favorites", Screen.Favorites.route, Icons.Default.Favorite),
         Triple("Record", Screen.Recorder.route, Icons.Default.Mic),
         Triple("Study AI", "ai_study", Icons.Default.School),
         Triple("Translate", "translation", Icons.Default.Translate),

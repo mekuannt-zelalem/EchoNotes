@@ -18,6 +18,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE isDeleted = 0 AND userId = :userId ORDER BY timestamp DESC")
     fun getAllNotesForUser(userId: String): Flow<List<NoteEntity>>
 
+    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND isFavorite = 1 AND userId = :userId ORDER BY timestamp DESC")
+    fun getFavoriteNotesForUser(userId: String): Flow<List<NoteEntity>>
+
     @Query("SELECT COUNT(*) FROM notes WHERE userId = :userId")
     suspend fun getTotalNotesCountForUser(userId: String): Int
 
@@ -48,6 +51,9 @@ interface NoteDao {
 
     @Query("UPDATE notes SET isLocked = :isLocked WHERE id = :id")
     suspend fun setNoteLocked(id: String, isLocked: Boolean)
+
+    @Query("UPDATE notes SET isFavorite = :isFavorite, syncState = 'PENDING_UPLOAD', updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setNoteFavorite(id: String, isFavorite: Boolean, updatedAt: Long = System.currentTimeMillis())
 
     @Query("UPDATE notes SET isDeleted = 1, deletedAt = :deletedAt, syncState = 'PENDING_UPLOAD', updatedAt = :updatedAt WHERE id = :id")
     suspend fun moveToTrash(

@@ -8,6 +8,7 @@ import java.io.File
 
 interface NoteRepository {
     fun getAllNotes(): Flow<List<Note>>
+    fun getFavoriteNotes(): Flow<List<Note>>
     suspend fun hasAnyNotes(): Boolean
     fun getNoteById(id: String): Flow<Note?>
     suspend fun getNoteByIdSync(id: String): Note?
@@ -16,6 +17,8 @@ interface NoteRepository {
     suspend fun saveNote(note: Note): Note
     suspend fun updateNote(note: Note)
     suspend fun setNoteLocked(id: String, isLocked: Boolean)
+    suspend fun setNoteFavorite(id: String, isFavorite: Boolean)
+    suspend fun toggleFavorite(id: String)
     suspend fun clearSubtitleCues(noteId: String)
     suspend fun updateActionItem(noteId: String, actionItemId: String, isCompleted: Boolean)
     suspend fun updateActionItemDueDate(noteId: String, actionItemId: String, dueDate: String?)

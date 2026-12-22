@@ -389,6 +389,12 @@ class DashboardViewModel(
         }
     }
 
+    fun setNoteFavorite(noteId: String, isFavorite: Boolean) {
+        viewModelScope.launch {
+            repository.setNoteFavorite(noteId, isFavorite)
+        }
+    }
+
     fun syncNow() {
         viewModelScope.launch {
             repository.triggerCloudSync()
