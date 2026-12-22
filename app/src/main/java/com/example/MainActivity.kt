@@ -47,6 +47,7 @@ import com.example.ui.navigation.Screen
 import com.example.ui.recorder.RecorderScreen
 import com.example.ui.recorder.RecorderViewModel
 import com.example.ui.settings.SettingsScreen
+import com.example.ui.settings.InterfaceScaleScreen
 import com.example.ui.screentime.ScreenTimeScreen
 import com.example.ui.splash.SplashScreen
 import com.example.ui.theme.EchoNotesTheme
@@ -333,7 +334,16 @@ fun EchoNotesApp(
                 noteRepository = noteRepository,
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToTrash = { navController.navigate(Screen.Trash.route) },
-                onNavigateToScreenTime = { navController.navigate(Screen.ScreenTime.route) }
+                onNavigateToScreenTime = { navController.navigate(Screen.ScreenTime.route) },
+                onNavigateToInterfaceScale = {
+                    navController.navigate(Screen.InterfaceScale.route)
+                }
+            )
+        }
+
+        composable(Screen.InterfaceScale.route) {
+            InterfaceScaleScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
