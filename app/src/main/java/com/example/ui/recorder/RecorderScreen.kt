@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.data.local.preferences.AppAnimationMode
 import com.example.util.PermissionResultDispatcher
 import com.example.util.findActivity
 import androidx.compose.ui.text.SpanStyle
@@ -110,6 +111,7 @@ import com.example.ui.theme.StitchSurfaceVariant
 import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.LocalPerformanceAppearance
 
 @Composable
 fun RecorderScreen(
@@ -1257,16 +1259,25 @@ private fun StitchWaveformCanvas(
     amplitudes: List<Float>,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulseScale"
-    )
+    val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
+    val pulse = if (animationMode == AppAnimationMode.OFF) {
+        1f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
+        val animatedPulse by infiniteTransition.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    (900 * animationMode.durationScale).toInt(),
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulseScale"
+        )
+        animatedPulse
+    }
 
     val surfaceVariant = StitchSurfaceVariant
 

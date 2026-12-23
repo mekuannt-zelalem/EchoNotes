@@ -1,6 +1,12 @@
 package com.example.ui.auth
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,12 +35,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.data.local.preferences.AppAnimationMode
+import com.example.ui.theme.LocalPerformanceAppearance
 
 @Composable
 fun AuthDialog(
@@ -59,6 +68,7 @@ fun AuthDialog(
     val linkState by viewModel.linkState.collectAsState()
     val passwordLinkState by viewModel.passwordLinkState.collectAsState()
     val context = LocalContext.current
+    val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
 
     if (showRecovery) {
         AlertDialog(
@@ -387,7 +397,23 @@ fun AuthDialog(
                         }
                     }
 
-                    AnimatedVisibility(visible = errorMessage != null) {
+                    AnimatedVisibility(
+                        visible = errorMessage != null,
+                        enter = when (animationMode) {
+                            AppAnimationMode.OFF -> EnterTransition.None
+                            AppAnimationMode.NORMAL ->
+                                fadeIn() + expandVertically()
+                            AppAnimationMode.SMOOTH ->
+                                fadeIn(tween(300)) + expandVertically(tween(300))
+                        },
+                        exit = when (animationMode) {
+                            AppAnimationMode.OFF -> ExitTransition.None
+                            AppAnimationMode.NORMAL ->
+                                fadeOut() + shrinkVertically()
+                            AppAnimationMode.SMOOTH ->
+                                fadeOut(tween(260)) + shrinkVertically(tween(260))
+                        }
+                    ) {
                         errorMessage?.let { err ->
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(

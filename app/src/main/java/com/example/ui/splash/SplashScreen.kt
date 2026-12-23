@@ -50,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.preferences.AppAnimationMode
+import com.example.ui.theme.LocalPerformanceAppearance
 import com.example.ui.theme.StitchBackground
 import com.example.ui.theme.StitchCyan
 import com.example.ui.theme.StitchCyanContainer
@@ -73,63 +75,96 @@ fun SplashScreen(
         onSplashFinished()
     }
 
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val auraScale by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "auraScale"
-    )
-    val auraAlpha by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.55f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "auraAlpha"
-    )
-
-    val progressAnim by transition.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "progress"
-    )
-
-    val wave1 by transition.animateFloat(
-        initialValue = 16f,
-        targetValue = 38f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(650, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wave1"
-    )
-    val wave2 by transition.animateFloat(
-        initialValue = 36f,
-        targetValue = 18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wave2"
-    )
-    val wave3 by transition.animateFloat(
-        initialValue = 22f,
-        targetValue = 42f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(720, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wave3"
-    )
+    val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
+    val transition = if (animationMode == AppAnimationMode.OFF) {
+        null
+    } else {
+        rememberInfiniteTransition(label = "pulse")
+    }
+    val auraScale = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.25f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((1400 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "auraScale"
+        )
+        value
+    } else {
+        1f
+    }
+    val auraAlpha = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.55f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((1400 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "auraAlpha"
+        )
+        value
+    } else {
+        0.35f
+    }
+    val progressAnim = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 0.2f,
+            targetValue = 0.95f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((1800 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "progress"
+        )
+        value
+    } else {
+        0.65f
+    }
+    val wave1 = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 16f,
+            targetValue = 38f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((650 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wave1"
+        )
+        value
+    } else {
+        27f
+    }
+    val wave2 = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 36f,
+            targetValue = 18f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((800 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wave2"
+        )
+        value
+    } else {
+        27f
+    }
+    val wave3 = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 22f,
+            targetValue = 42f,
+            animationSpec = infiniteRepeatable(
+                animation = tween((720 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "wave3"
+        )
+        value
+    } else {
+        32f
+    }
 
     Box(
         modifier = Modifier
@@ -159,18 +194,20 @@ fun SplashScreen(
                     modifier = Modifier.size(160.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    StitchPurple.copy(alpha = auraAlpha),
-                                    StitchCyan.copy(alpha = auraAlpha * 0.5f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width / 2, size.height / 2),
-                                radius = size.width / 2 * auraScale
+                    if (animationMode != AppAnimationMode.OFF) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        StitchPurple.copy(alpha = auraAlpha),
+                                        StitchCyan.copy(alpha = auraAlpha * 0.5f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width / 2, size.height / 2),
+                                    radius = size.width / 2 * auraScale
+                                )
                             )
-                        )
+                        }
                     }
 
                     // Rounded App Icon Squircle matching Stitch

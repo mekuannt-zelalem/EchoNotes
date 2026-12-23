@@ -15,6 +15,8 @@ sealed class Screen(val route: String) {
         fun createRoute(noteId: String) = "edit/$noteId"
     }
     object Settings : Screen("settings")
+    object InterfaceScale : Screen("interface_scale")
+    object PerformanceAppearance : Screen("performance_appearance")
     object Trash : Screen("trash")
     object Tasks : Screen("tasks")
     object AiStudyAssistant : Screen("ai_study")

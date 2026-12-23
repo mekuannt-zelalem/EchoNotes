@@ -1,10 +1,19 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.example.data.local.preferences.UserPreferencesManager
 
 private val StitchDarkColorScheme = darkColorScheme(
     primary = StitchPurple,
@@ -55,13 +64,33 @@ fun EchoNotesTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) StitchDarkColorScheme else StitchLightColorScheme
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
+    val context = LocalContext.current
+    val preferences = UserPreferencesManager.getInstance(context)
+    val scale by preferences.interfaceScale.collectAsState()
+    val batterySaverEnabled by preferences.batterySaverEnabled.collectAsState()
+    val animationMode by preferences.animationMode.collectAsState()
+    val baseDensity = LocalDensity.current
+    val scaledDensity = Density(
+        density = baseDensity.density * scale.factor,
+        fontScale = baseDensity.fontScale
     )
+    val performanceAppearance = PerformanceAppearanceState(
+        batterySaverEnabled = batterySaverEnabled,
+        animationMode = animationMode
+    )
+
+    CompositionLocalProvider(
+        LocalDensity provides scaledDensity,
+        LocalMinimumInteractiveComponentSize provides (48.dp / scale.factor),
+        LocalPerformanceAppearance provides performanceAppearance
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
+    }
 }
 
 @Composable
