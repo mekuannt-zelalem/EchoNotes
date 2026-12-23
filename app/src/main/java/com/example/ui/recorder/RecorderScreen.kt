@@ -441,7 +441,7 @@ fun RecorderScreen(
                         }
                         Text("$engineName · Language:", fontSize = 11.sp, color = StitchTextMuted)
                         Spacer(modifier = Modifier.width(6.dp))
-                        listOf("auto" to "Auto", "en" to "English", "am" to "Amharic").forEach { (code, label) ->
+                        listOf("auto" to "Auto", "en" to "English", "am" to "Amharic", "om" to "Afaan Oromo").forEach { (code, label) ->
                             val selected = uiState.subtitleLanguage == code
                             Text(
                                 text = label,
@@ -470,7 +470,7 @@ fun RecorderScreen(
                             color = StitchTextMuted,
                             modifier = Modifier.padding(end = 4.dp)
                         )
-                        listOf("en" to "English", "am" to "Amharic").forEach { (code, label) ->
+                        listOf("en" to "English", "am" to "Amharic", "om" to "Afaan Oromo").forEach { (code, label) ->
                             val selected = uiState.translationEnabled && uiState.translationLanguage == code
                             Text(
                                 text = if (selected) "✓ $label" else label,

@@ -811,23 +811,79 @@ fun NoteDetailScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        val displayTranscript = if (isTranscriptExpanded) {
-                            note.transcript.ifBlank { "No transcript text available." }
-                        } else {
-                            note.transcript.take(120) +
-                                (if (note.transcript.length > 120) "..." else "")
-                        }
+                        if (uiState.subtitleCues.isNotEmpty()) {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                val displayedCues = if (isTranscriptExpanded) uiState.subtitleCues else uiState.subtitleCues.take(4)
+                                displayedCues.forEach { cue ->
+                                    val isActive = uiState.playerState.currentPositionMs >= cue.startMs &&
+                                        uiState.playerState.currentPositionMs < cue.endMs
+                                    val min = cue.startMs / 1000 / 60
+                                    val sec = (cue.startMs / 1000) % 60
+                                    val timeBadge = String.format("[%02d:%02d]", min, sec)
 
-                        com.example.ui.components.RichMarkdownText(
-                            markdown = displayTranscript.ifBlank { "No transcript text available." },
-                            fontSize = 13.sp,
-                            color = StitchTextSecondary,
-                            lineHeight = 19.sp,
-                            onSpeakerClick = { speaker ->
-                                selectedSpeakerToRename = speaker
-                                newSpeakerNameInput = speaker
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isActive) StitchPurpleContainer else StitchSurfaceVariant.copy(alpha = 0.5f))
+                                            .clickable { viewModel.playFromSubtitle(cue) }
+                                            .padding(8.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = if (isActive) StitchPurple else StitchCyanContainer,
+                                            modifier = Modifier.padding(end = 8.dp, top = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = timeBadge,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isActive) Color.White else StitchCyanText,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            if (cue.speakerLabel.isNotBlank()) {
+                                                Text(
+                                                    text = cue.speakerLabel,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = StitchCyanText
+                                                )
+                                            }
+                                            Text(
+                                                text = cue.text,
+                                                fontSize = 13.sp,
+                                                color = if (isActive) StitchPurpleText else StitchTextPrimary,
+                                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                        )
+                        } else {
+                            val displayTranscript = if (isTranscriptExpanded) {
+                                note.transcript.ifBlank { "No transcript text available." }
+                            } else {
+                                note.transcript.take(120) +
+                                    (if (note.transcript.length > 120) "..." else "")
+                            }
+
+                            com.example.ui.components.RichMarkdownText(
+                                markdown = displayTranscript.ifBlank { "No transcript text available." },
+                                fontSize = 13.sp,
+                                color = StitchTextSecondary,
+                                lineHeight = 19.sp,
+                                onSpeakerClick = { speaker ->
+                                    selectedSpeakerToRename = speaker
+                                    newSpeakerNameInput = speaker
+                                }
+                            )
+                        }
                     }
                 }
 

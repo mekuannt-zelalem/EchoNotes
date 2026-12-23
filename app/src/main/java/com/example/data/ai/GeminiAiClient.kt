@@ -881,9 +881,8 @@ class GeminiAiClient(private val context: Context? = null) {
             val systemInstructionContent = GeminiContent(
                 parts = listOf(
                     GeminiPart(
-                        text = "You are an expert Amharic and multilingual audio transcription engine. " +
-                            "CRITICAL: Always write Amharic spoken words in authentic Ethiopic / Fidel script (አማርኛ). " +
-                            "Never transliterate Amharic words into English or Latin characters."
+                        text = "You are an expert multilingual audio transcription engine for English, Amharic (Ethiopic Fidel script), and Afaan Oromo (Qubee script). " +
+                            "CRITICAL: Always write Amharic spoken words in authentic Ethiopic / Fidel script (አማርኛ), and Afaan Oromo spoken words in standard Qubee Latin script (Afaan Oromo)."
                     )
                 )
             )
@@ -939,9 +938,8 @@ class GeminiAiClient(private val context: Context? = null) {
             val systemInstructionContent = GeminiContent(
                 parts = listOf(
                     GeminiPart(
-                        text = "You are an expert Amharic and multilingual audio transcription engine. " +
-                            "CRITICAL: Always write Amharic spoken words in authentic Ethiopic / Fidel script (አማርኛ). " +
-                            "Never transliterate Amharic words into English or Latin characters."
+                        text = "You are an expert multilingual audio transcription engine for English, Amharic (Ethiopic Fidel script), and Afaan Oromo (Qubee script). " +
+                            "CRITICAL: Always write Amharic spoken words in authentic Ethiopic / Fidel script (አማርኛ), and Afaan Oromo spoken words in standard Qubee Latin script (Afaan Oromo)."
                     )
                 )
             )
@@ -1123,8 +1121,9 @@ class GeminiAiClient(private val context: Context? = null) {
 
         val languageInstruction = when (preferredLanguage) {
             "en" -> "Transcribe in English."
-            "am" -> "Transcribe in Amharic using Ethiopic (Ge'ez) script."
-            else -> "Detect the spoken language and transcribe in its original writing system."
+            "am" -> "Transcribe in Amharic using authentic Ethiopic (Ge'ez) script."
+            "om" -> "Transcribe in Afaan Oromo using standard Qubee Latin script."
+            else -> "Detect the spoken language (English, Amharic in Ethiopic script, or Afaan Oromo in Qubee script) and transcribe in its original writing system."
         }
         val request = GeminiRequest(
             contents = listOf(
@@ -1170,7 +1169,7 @@ class GeminiAiClient(private val context: Context? = null) {
     }
 
     suspend fun translateText(text: String, targetLanguage: String): String {
-        require(targetLanguage in setOf("en", "am")) {
+        require(targetLanguage in setOf("en", "am", "om")) {
             "Unsupported translation language: $targetLanguage"
         }
         val source = text.trim()
@@ -1178,10 +1177,10 @@ class GeminiAiClient(private val context: Context? = null) {
         val apiKey = getApiKey()
         check(apiKey.isNotBlank()) { "Add a Gemini API key in Settings to use live translation." }
 
-        val targetName = if (targetLanguage == "am") {
-            "Amharic using Ethiopic (Ge'ez) script"
-        } else {
-            "English"
+        val targetName = when (targetLanguage) {
+            "am" -> "Amharic using authentic Ethiopic / Ge'ez Fidel script (አማርኛ)"
+            "om" -> "Afaan Oromo using standard Qubee Latin script"
+            else -> "English"
         }
         val request = GeminiRequest(
             contents = listOf(
@@ -1191,7 +1190,7 @@ class GeminiAiClient(private val context: Context? = null) {
                             text = "You are an exact real-time live caption translator. Translate the following live spoken caption directly into $targetName.\n" +
                                 "CRITICAL RULES:\n" +
                                 "1. Translate ONLY the exact words provided below. Do NOT guess, extrapolate, or invent missing words.\n" +
-                                "2. If Amharic is requested, write strictly in authentic Ethiopic (Fidel / Ge'ez) script (ሰላም).\n" +
+                                "2. If Amharic is requested, write strictly in authentic Ethiopic (Fidel / Ge'ez) script (ሰላም). If Afaan Oromo is requested, write strictly in standard Qubee script (Akkam).\n" +
                                 "3. Return ONLY the translated text, without quotes, labels, explanations, or commentary:\n\n$source"
                         )
                     ),
@@ -1302,9 +1301,10 @@ class GeminiAiClient(private val context: Context? = null) {
         private const val MAX_API_ERROR_MESSAGE_CHARS = 400
         private const val AUDIO_TRANSCRIPTION_INSTRUCTIONS =
             "Perform speaker diarization and transcribe every clearly audible spoken word in the audio or video recording. " +
-                "CRITICAL LANGUAGE RULE FOR AMHARIC: You MUST transcribe all spoken Amharic using authentic Ethiopic (Fidel / Ge'ez) script characters (e.g. ሰላም፣ ጤና ይስጥልኝ፣ እንዴት ናችሁ). " +
-                "NEVER write Amharic spoken words using English or Latin letters (Latinization/Transliteration is strictly prohibited). " +
-                "If words are spoken in English, write them in English script. If words are spoken in Amharic, write them in Ethiopic Fidel script. " +
+                "CRITICAL MULTILINGUAL RULES:\n" +
+                "1. AMHARIC: You MUST transcribe all spoken Amharic using authentic Ethiopic (Fidel / Ge'ez) script characters (e.g. ሰላም፣ ጤና ይስጥልኝ፣ እንዴት ናችሁ). NEVER transliterate Amharic into Latin letters.\n" +
+                "2. AFAAN OROMO: You MUST transcribe all spoken Afaan Oromo using standard Qubee Latin script (e.g. Akkam, Akka gariitti).\n" +
+                "3. ENGLISH: Transcribe spoken English in standard English script.\n" +
                 "When 2 or more people speak in a meeting, interview, or conversation, identify and label each distinct speaker at the start of their spoken turn (e.g., 'Speaker 1:', 'Speaker 2:', 'Speaker 3:'). " +
                 "Group consecutive spoken sentences under their speaker label, starting a new line whenever the speaker changes. " +
                 "Do not translate or guess words masked by heavy noise. Return the full speaker-diarized transcript."
