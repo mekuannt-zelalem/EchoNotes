@@ -923,7 +923,11 @@ fun NoteDetailScreen(
                 StitchExecutiveSummaryCard(
                     summary = note.summary,
                     isRegenerating = uiState.isRegeneratingAi,
-                    onRegenerate = { viewModel.regenerateAiAnalysis() }
+                    onRegenerate = { viewModel.regenerateAiAnalysis() },
+                    selectedLanguage = uiState.summaryLanguage,
+                    translatedSummary = uiState.translatedSummary,
+                    isTranslating = uiState.isTranslatingSummary,
+                    onSelectLanguage = { lang -> viewModel.translateSummary(lang) }
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -1367,7 +1371,11 @@ fun StitchAudioPlayerCard(
 fun StitchExecutiveSummaryCard(
     summary: String,
     isRegenerating: Boolean,
-    onRegenerate: () -> Unit
+    onRegenerate: () -> Unit,
+    selectedLanguage: String = "Original",
+    translatedSummary: String = "",
+    isTranslating: Boolean = false,
+    onSelectLanguage: (String) -> Unit = {}
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1405,7 +1413,7 @@ fun StitchExecutiveSummaryCard(
                     )
                 }
 
-                if (isRegenerating) {
+                if (isRegenerating || isTranslating) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = StitchCyan)
                 } else {
                     IconButton(onClick = onRegenerate, modifier = Modifier.size(28.dp)) {
@@ -1424,8 +1432,71 @@ fun StitchExecutiveSummaryCard(
                 lineHeight = 22.sp
             )
 
+            // Translated summary output if available
+            if (translatedSummary.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StitchCyanContainer.copy(alpha = 0.4f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchCyan.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Translate, contentDescription = null, tint = StitchCyanText, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Translated Summary ($selectedLanguage)",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchCyanText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = translatedSummary,
+                            fontSize = 13.sp,
+                            color = StitchTextPrimary,
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+            }
+
             if (summary.isNotBlank()) {
                 Spacer(modifier = Modifier.height(14.dp))
+
+                // Language selection bar after summary text
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(imageVector = Icons.Default.Translate, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(13.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Translate Summary:", fontSize = 11.sp, color = StitchTextMuted, fontWeight = FontWeight.Medium)
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("Original" to "Original", "am" to "አማርኛ", "om" to "Afaan Oromo", "en" to "English").forEach { (code, label) ->
+                            val isSelected = selectedLanguage == code
+                            Text(
+                                text = label,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) StitchCyanContainer else StitchSurfaceVariant)
+                                    .clickable { onSelectLanguage(code) }
+                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) StitchCyanText else StitchTextSecondary
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Sub-tags inside card: "⚡ 98% confidence", "✦ Token Synthesis"
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -37,7 +37,10 @@ data class NoteDetailUiState(
     val lockError: String? = null,
     val isDownloadingAudio: Boolean = false,
     val isAudioUnavailable: Boolean = false,
-    val favoriteError: String? = null
+    val favoriteError: String? = null,
+    val summaryLanguage: String = "Original",
+    val translatedSummary: String = "",
+    val isTranslatingSummary: Boolean = false
 )
 
 class NoteDetailViewModel(
@@ -493,6 +496,39 @@ class NoteDetailViewModel(
                 )
             } finally {
                 _uiState.value = _uiState.value.copy(isRegeneratingAi = false)
+            }
+        }
+    }
+
+    fun translateSummary(targetLanguage: String) {
+        val currentNote = _uiState.value.note ?: return
+        val summaryText = currentNote.summary
+        if (summaryText.isBlank()) return
+
+        if (targetLanguage == "Original") {
+            _uiState.value = _uiState.value.copy(
+                summaryLanguage = "Original",
+                translatedSummary = "",
+                isTranslatingSummary = false
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(
+                summaryLanguage = targetLanguage,
+                isTranslatingSummary = true
+            )
+            try {
+                val translated = aiRepository.translateText(summaryText, targetLanguage)
+                _uiState.value = _uiState.value.copy(
+                    translatedSummary = translated,
+                    isTranslatingSummary = false
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isTranslatingSummary = false
+                )
             }
         }
     }
