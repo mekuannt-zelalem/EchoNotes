@@ -1463,69 +1463,67 @@ fun StitchExecutiveSummaryCard(
                 }
             }
 
-            if (summary.isNotBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-                // Language selection bar after summary text
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.Translate, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Translate Summary:", fontSize = 11.sp, color = StitchTextMuted, fontWeight = FontWeight.Medium)
+            // Language selection bar - ALWAYS VISIBLE after summary text
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(imageVector = Icons.Default.Translate, contentDescription = null, tint = StitchCyan, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Translate Summary:", fontSize = 11.sp, color = StitchTextPrimary, fontWeight = FontWeight.Bold)
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("Original" to "Original", "am" to "አማርኛ", "om" to "Afaan Oromo", "en" to "English").forEach { (code, label) ->
+                        val isSelected = selectedLanguage == code
+                        Text(
+                            text = label,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isSelected) StitchCyanContainer else StitchSurfaceVariant)
+                                .clickable { onSelectLanguage(code) }
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) StitchCyanText else StitchTextSecondary
+                        )
                     }
+                }
+            }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("Original" to "Original", "am" to "አማርኛ", "om" to "Afaan Oromo", "en" to "English").forEach { (code, label) ->
-                            val isSelected = selectedLanguage == code
-                            Text(
-                                text = label,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) StitchCyanContainer else StitchSurfaceVariant)
-                                    .clickable { onSelectLanguage(code) }
-                                    .padding(horizontal = 7.dp, vertical = 4.dp),
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) StitchCyanText else StitchTextSecondary
-                            )
-                        }
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Sub-tags inside card: "⚡ 98% confidence", "✦ Token Synthesis"
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StitchSurfaceVariant
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.ElectricBolt, contentDescription = null, tint = StitchCyan, modifier = Modifier.size(12.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("98% confidence", fontSize = 11.sp, color = StitchCyanText, fontWeight = FontWeight.Medium)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Sub-tags inside card: "⚡ 98% confidence", "✦ Token Synthesis"
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = StitchSurfaceVariant
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StitchSurfaceVariant
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.ElectricBolt, contentDescription = null, tint = StitchCyan, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("98% confidence", fontSize = 11.sp, color = StitchCyanText, fontWeight = FontWeight.Medium)
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = StitchSurfaceVariant
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = StitchPurpleText, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Token Synthesis", fontSize = 11.sp, color = StitchPurpleText, fontWeight = FontWeight.Medium)
-                        }
+                        Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = StitchPurpleText, modifier = Modifier.size(12.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Token Synthesis", fontSize = 11.sp, color = StitchPurpleText, fontWeight = FontWeight.Medium)
                     }
                 }
             }
