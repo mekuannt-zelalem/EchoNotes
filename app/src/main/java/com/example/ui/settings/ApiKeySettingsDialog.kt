@@ -3,8 +3,11 @@ package com.example.ui.settings
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ai.GeminiAiClient
+import com.example.data.local.preferences.AppAnimationMode
 import com.example.data.local.preferences.UserPreferencesManager
 import com.example.data.speech.DeepgramLiveTranscriber
 import com.example.ui.theme.StitchCardOutline
@@ -78,6 +82,7 @@ import com.example.ui.theme.StitchSurfaceVariant
 import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.LocalPerformanceAppearance
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -88,6 +93,7 @@ fun ApiKeySettingsDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
     val prefsManager = remember { UserPreferencesManager.getInstance(context) }
     val geminiClient = remember { GeminiAiClient(context) }
 
@@ -428,8 +434,16 @@ fun ApiKeySettingsDialog(
                 // Test Result Feedback Banner
                 AnimatedVisibility(
                     visible = testResultMessage != null,
-                    enter = fadeIn(),
-                    exit = fadeOut()
+                    enter = when (animationMode) {
+                        AppAnimationMode.OFF -> EnterTransition.None
+                        AppAnimationMode.NORMAL -> fadeIn()
+                        AppAnimationMode.SMOOTH -> fadeIn(tween(300))
+                    },
+                    exit = when (animationMode) {
+                        AppAnimationMode.OFF -> ExitTransition.None
+                        AppAnimationMode.NORMAL -> fadeOut()
+                        AppAnimationMode.SMOOTH -> fadeOut(tween(260))
+                    }
                 ) {
                     testResultMessage?.let { msg ->
                         val isSuccess = testResultSuccess == true
