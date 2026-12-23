@@ -1189,9 +1189,10 @@ class GeminiAiClient(private val context: Context? = null) {
                         GeminiPart(
                             text = "You are an exact real-time live caption translator. Translate the following live spoken caption directly into $targetName.\n" +
                                 "CRITICAL RULES:\n" +
-                                "1. Translate ONLY the exact words provided below. Do NOT guess, extrapolate, or invent missing words.\n" +
-                                "2. If Amharic is requested, write strictly in authentic Ethiopic (Fidel / Ge'ez) script (ሰላም). If Afaan Oromo is requested, write strictly in standard Qubee script (Akkam).\n" +
-                                "3. Return ONLY the translated text, without quotes, labels, explanations, or commentary:\n\n$source"
+                                "1. Translate ONLY the exact words provided below. Do NOT guess, extrapolate, summarize, or invent missing words. Preserve repetitions, fillers, and false starts whenever they can be expressed in the target language.\n" +
+                                "2. Do not correct, polish, or reinterpret the speaker's wording. Keep names and terms as spoken when possible.\n" +
+                                "3. If Amharic is requested, write strictly in authentic Ethiopic (Fidel / Ge'ez) script (ሰላም). If Afaan Oromo is requested, write strictly in standard Qubee script (Akkam).\n" +
+                                "4. Return ONLY the translated text, without quotes, labels, explanations, or commentary:\n\n$source"
                         )
                     ),
                     role = "user"

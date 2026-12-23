@@ -38,8 +38,20 @@ object GlobalAudioPlayer {
             return
         }
 
-        // If the same file is already loaded and ready, do not re-create
+        // If the same file is already loaded, pause it and return it to the beginning.
+        // Loading a note must never start playback by itself.
         if (_playerState.value.currentFilePath == file.absolutePath && mediaPlayer != null) {
+            try {
+                mediaPlayer?.pause()
+            } catch (_: Exception) {}
+            try {
+                mediaPlayer?.seekTo(0)
+            } catch (_: Exception) {}
+            _playerState.value = _playerState.value.copy(
+                isPlaying = false,
+                currentPositionMs = 0L
+            )
+            progressJob?.cancel()
             return
         }
 
@@ -120,22 +132,24 @@ object GlobalAudioPlayer {
     }
 
     fun pause() {
-        mediaPlayer?.let { player ->
-            try {
+        try {
+            mediaPlayer?.let { player ->
                 if (player.isPlaying) {
                     player.pause()
+                } else {
+                    try { player.pause() } catch (_: Exception) {}
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to pause: ${e.message}", e)
-            } finally {
-                _playerState.value = _playerState.value.copy(isPlaying = false)
-                progressJob?.cancel()
             }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to pause: ${e.message}", e)
+        } finally {
+            _playerState.value = _playerState.value.copy(isPlaying = false)
+            progressJob?.cancel()
         }
     }
 
     fun togglePlayPause() {
-        if (_playerState.value.isPlaying) {
+        if (_playerState.value.isPlaying || mediaPlayer?.isPlaying == true) {
             pause()
         } else {
             play()

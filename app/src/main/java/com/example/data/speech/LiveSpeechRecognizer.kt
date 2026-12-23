@@ -136,46 +136,19 @@ class LiveSpeechRecognizer(private val context: Context) {
 
                     override fun onError(error: Int) {
                         Log.d(TAG, "Native SpeechRecognizer reported code $error")
-                        val errorDescription = when (error) {
-                            SpeechRecognizer.ERROR_AUDIO -> "Audio recording issue. In emulator settings, enable Virtual Microphone -> Host audio input."
-                            SpeechRecognizer.ERROR_CLIENT -> "Speech recognition client reconnecting..."
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required."
-                            SpeechRecognizer.ERROR_NETWORK -> "Network issue while connecting to speech service."
-                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition network timeout."
-                            SpeechRecognizer.ERROR_NO_MATCH -> null // Natural pause
-                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech recognizer busy, resetting..."
-                            SpeechRecognizer.ERROR_SERVER -> "Speech recognition server error."
-                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> null // Natural pause
-                            11 -> "Speech server disconnected. Reconnecting..."
-                            else -> "Speech recognizer status code $error"
-                        }
-
-                        if (errorDescription != null && error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                            _statusMessage.value = errorDescription
-                            _hasError.value = true
-                        }
 
                         if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                            _statusMessage.value = "Microphone permission required."
                             _hasError.value = true
                             return
                         }
 
-                        if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
-                            try {
-                                speechRecognizer?.cancel()
-                            } catch (_: Throwable) {}
-                        }
-
-                        // Automatically restart recognition if user is still actively recording
+                        // For all transient speech pauses and client reconnects, auto-reconnect continuously
                         if (isListening && !isIntentionallyStopped) {
                             scope.launch {
-                                kotlinx.coroutines.delay(if (error == SpeechRecognizer.ERROR_CLIENT) 600 else 300)
+                                kotlinx.coroutines.delay(100)
                                 if (isListening && !isIntentionallyStopped) {
-                                    if (error == SpeechRecognizer.ERROR_CLIENT) {
-                                        initNativeRecognizer()
-                                    } else {
-                                        restartNativeListening()
-                                    }
+                                    initNativeRecognizer()
                                 }
                             }
                         }
@@ -262,26 +235,18 @@ class LiveSpeechRecognizer(private val context: Context) {
                     "am" -> {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "am-ET")
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "am-ET")
-                        putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
-                        putExtra("android.speech.extra.ONLY_RETURN_LANGUAGE_PREFERENCE", true)
-                        putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("am-ET", "en-US"))
                     }
                     "om" -> {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "om-ET")
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "om-ET")
-                        putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
-                        putExtra("android.speech.extra.ONLY_RETURN_LANGUAGE_PREFERENCE", true)
-                        putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("om-ET", "am-ET", "en-US"))
                     }
                     "en" -> {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
                     }
                     else -> {
-                        // "auto" mode: prefer Amharic, Afaan Oromo and English multi-language recognition
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "am-ET")
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "am-ET")
-                        putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("am-ET", "om-ET", "en-US"))
+                        // Leave the language unset so the recognition service uses the device locale.
+                        // On supported Android versions, allow it to detect and switch languages.
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             putExtra(EXTRA_ENABLE_LANGUAGE_DETECTION, true)
                             putExtra(EXTRA_ENABLE_LANGUAGE_SWITCH, LANGUAGE_SWITCH_BALANCED)
@@ -332,7 +297,16 @@ class LiveSpeechRecognizer(private val context: Context) {
                     accumulatedTextBuilder.setLength(0)
                     accumulatedTextBuilder.append(chunk)
                 }
-                else -> accumulatedTextBuilder.append(" ").append(chunk)
+                else -> {
+                    val merged = TranscriptTextMerger.merge(
+                        existing = committed,
+                        incoming = chunk,
+                        audioOverlapsPrevious = true,
+                        minOverlapWords = 2
+                    )
+                    accumulatedTextBuilder.setLength(0)
+                    accumulatedTextBuilder.append(merged.text)
+                }
             }
             accumulatedTextBuilder.toString().trim()
         }

@@ -19,6 +19,7 @@ import com.example.data.local.files.PendingRecording
 import com.example.data.local.files.PendingRecordingRecovery
 import com.example.data.speech.DeepgramLiveTranscriber
 import com.example.data.speech.LiveSpeechRecognizer
+import com.example.data.speech.TranscriptTextMerger
 import com.example.data.speech.VoiceCommand
 import com.example.data.speech.VoiceCommandParser
 import com.example.domain.model.Note
@@ -45,7 +46,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 enum class RecordingState {
     IDLE,
@@ -69,6 +69,8 @@ data class RecorderUiState(
     val transcriptionMode: TranscriptionMode = TranscriptionMode.ACCURATE_STT,
     val liveTranscript: String = "",
     val partialTranscript: String = "",
+    val currentCaption: String = "",
+    val translatedCurrentCaption: String = "",
     val amplitudes: List<Float> = emptyList(),
     val selectedCategory: String = "Meetings",
     val statusMessage: String = "",
@@ -135,11 +137,9 @@ class RecorderViewModel(
     private val cloudTranscriptBuilder = StringBuilder()
     private val subtitleCues = mutableListOf<SubtitleCue>()
     private val translatedCueTexts = mutableMapOf<Int, String>()
-    private val partialTranslationVersion = AtomicLong(0)
     private val handledVoiceCommands = mutableSetOf<String>()
     private val spokenCommandPhrases = linkedSetOf<String>()
     private var pendingReminderAtMillis: Long? = null
-    private var partialTranslationJob: Job? = null
 
     init {
         val savedCountdown = preferences.getRecordingCountdown()
@@ -153,23 +153,31 @@ class RecorderViewModel(
         )
         viewModelScope.launch {
             liveSpeechRecognizer.liveTranscript.collect { transcript ->
-                if (_uiState.value.liveCaptionProvider == "android" && transcript.isNotBlank()) {
+                if (transcript.isNotBlank()) {
+                    val previous = _uiState.value.liveTranscript
+                    val newest = when {
+                        previous.isBlank() -> transcript
+                        transcript.startsWith(previous, ignoreCase = true) ->
+                            transcript.substring(previous.length).trim().ifBlank { transcript }
+                        else -> latestCaptionSentence(transcript)
+                    }
                     _uiState.value = _uiState.value.copy(
                         liveTranscript = transcript,
+                        currentCaption = newest,
                         translatedPartialTranscript = ""
                     )
                     if (_uiState.value.translationEnabled) {
-                        scheduleFinalTranslation(transcript)
+                        scheduleFinalTranslation(newest)
                     }
                 }
             }
         }
         viewModelScope.launch {
             liveSpeechRecognizer.partialTranscript.collect { transcript ->
-                if (_uiState.value.liveCaptionProvider == "android") {
-                    _uiState.value = _uiState.value.copy(partialTranscript = transcript)
-                    if (transcript.isNotBlank()) schedulePartialTranslation(transcript)
-                }
+                _uiState.value = _uiState.value.copy(
+                    partialTranscript = transcript,
+                    currentCaption = transcript.ifBlank { _uiState.value.currentCaption }
+                )
             }
         }
         viewModelScope.launch {
@@ -236,10 +244,12 @@ class RecorderViewModel(
                                 _uiState.value = _uiState.value.copy(
                                     liveTranscript = transcript,
                                     partialTranscript = "",
+                                    currentCaption = result.transcript.trim(),
+                                    translatedCurrentCaption = "",
                                     statusMessage = if (isConnectingAutoDeepgram) {
                                         "English detected. Connecting to Deepgram..."
                                     } else {
-                                        "Live caption updated"
+                                        "Listening for live captions..."
                                     }
                                 )
                                 handleVoiceCommands(transcript)
@@ -276,6 +286,9 @@ class RecorderViewModel(
                         work.completed.complete(Unit)
                     }
                     is TranslationWork.Cue -> {
+                        if (!_uiState.value.translationEnabled ||
+                            _uiState.value.translationLanguage != work.targetLanguage
+                        ) continue
                         translationJobs.removeAll { it.isCompleted }
                         if (translationJobs.size >= 2) {
                             translationJobs.first().join()
@@ -297,15 +310,20 @@ class RecorderViewModel(
                                         translatedTranscript = synchronized(subtitleCues) {
                                             translatedCueTexts.toSortedMap().values.joinToString(" ")
                                         },
+                                        translatedCurrentCaption = if (_uiState.value.currentCaption == work.text) translated else _uiState.value.translatedCurrentCaption,
                                         statusMessage = "Caption translated"
                                     )
                                 }
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                _uiState.value = _uiState.value.copy(
-                                    statusMessage = "Translation failed: ${e.localizedMessage ?: "Check the Gemini API key and connection."}"
-                                )
+                                if (e is HttpException && e.code() == 429) {
+                                    fallBackToOriginalAfterTranslationLimit()
+                                } else {
+                                    _uiState.value = _uiState.value.copy(
+                                        statusMessage = "Translation failed: ${e.localizedMessage ?: "Check the Gemini API key and connection."}"
+                                    )
+                                }
                             }
                         }
                     }
@@ -522,6 +540,7 @@ class RecorderViewModel(
         _uiState.value = _uiState.value.copy(
             translationEnabled = enabled,
             translationLanguage = targetLanguage,
+            translatedCurrentCaption = if (!enabled || languageChanged) "" else _uiState.value.translatedCurrentCaption,
             translatedPartialTranscript = "",
             translatedTranscript = when {
                 !enabled -> ""
@@ -532,11 +551,8 @@ class RecorderViewModel(
             }
         )
         if (!enabled || languageChanged) {
-            partialTranslationVersion.incrementAndGet()
-            partialTranslationJob?.cancel()
-            partialTranslationJob = null
-        } else if (_uiState.value.partialTranscript.isNotBlank()) {
-            schedulePartialTranslation(_uiState.value.partialTranscript)
+            finalTranslationJob?.cancel()
+            finalTranslationJob = null
         }
         if (enabled) {
             synchronized(subtitleCues) {
@@ -546,7 +562,26 @@ class RecorderViewModel(
                     }
                 }
             }
+            if (_uiState.value.state == RecordingState.RECORDING &&
+                _uiState.value.liveCaptionProvider == "android" &&
+                _uiState.value.liveTranscript.isNotBlank()
+            ) {
+                scheduleFinalTranslation(_uiState.value.liveTranscript)
+            }
         }
+    }
+
+    private fun fallBackToOriginalAfterTranslationLimit() {
+        preferences.setLiveTranslationEnabled(false)
+        finalTranslationJob?.cancel()
+        finalTranslationJob = null
+        _uiState.value = _uiState.value.copy(
+            translationEnabled = false,
+            translatedTranscript = "",
+            translatedCurrentCaption = "",
+            translatedPartialTranscript = "",
+            statusMessage = "Gemini translation quota reached. Showing original captions instead."
+        )
     }
 
     private fun queueCaptionTranslation(index: Int, text: String) {
@@ -562,53 +597,31 @@ class RecorderViewModel(
         val state = _uiState.value
         if (!state.translationEnabled || transcript.isBlank()) return
 
+        val targetLang = state.translationLanguage
+
         finalTranslationJob?.cancel()
         finalTranslationJob = viewModelScope.launch {
             try {
-                val translated = aiRepository.translateText(transcript, state.translationLanguage)
+                val translated = aiRepository.translateText(transcript, targetLang)
                 val latestState = _uiState.value
                 if (latestState.state == RecordingState.RECORDING &&
                     latestState.translationEnabled &&
-                    latestState.translationLanguage == state.translationLanguage
+                    latestState.translationLanguage == targetLang
                 ) {
                     _uiState.value = latestState.copy(
                         translatedTranscript = translated,
+                        translatedCurrentCaption = translated,
                         translatedPartialTranscript = ""
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                // Ignore transient live translation network glitches
-            }
-        }
-    }
-
-    private fun schedulePartialTranslation(transcript: String) {
-        val state = _uiState.value
-        if (!state.translationEnabled || transcript.isBlank()) return
-
-        val requestVersion = partialTranslationVersion.incrementAndGet()
-        partialTranslationJob?.cancel()
-        partialTranslationJob = viewModelScope.launch {
-            delay(100)
-            if (requestVersion != partialTranslationVersion.get()) return@launch
-            try {
-                val translated = aiRepository.translateText(transcript, state.translationLanguage)
-                val latestState = _uiState.value
-                if (requestVersion == partialTranslationVersion.get() &&
-                    latestState.state == RecordingState.RECORDING &&
-                    latestState.translationEnabled &&
-                    latestState.translationLanguage == state.translationLanguage
-                ) {
-                    _uiState.value = latestState.copy(translatedPartialTranscript = translated)
-                }
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
-                if (requestVersion == partialTranslationVersion.get()) {
+                if (e is HttpException && e.code() == 429) {
+                    fallBackToOriginalAfterTranslationLimit()
+                } else {
                     _uiState.value = _uiState.value.copy(
-                        statusMessage = "Translation failed: ${e.localizedMessage ?: "Check the Gemini API key and connection."}"
+                        statusMessage = "Translation status: ${e.localizedMessage ?: "Check Gemini API key"}"
                     )
                 }
             }
@@ -733,34 +746,15 @@ class RecorderViewModel(
             deepgramAvailable
         isConnectingAutoDeepgram = false
         val selectedProvider = when {
-            !isLiveMode -> preferredProvider
-            isLiveMode && !geminiAvailable && !deepgramAvailable -> "android"
-            autoDetectCaptionLanguage -> "gemini"
-            subtitleLanguage == "en" && deepgramAvailable -> "deepgram"
-            subtitleLanguage == "en" && geminiAvailable -> "gemini"
-            subtitleLanguage == "en" -> {
-                _uiState.value = _uiState.value.copy(
-                    statusMessage = "English live captions require Deepgram or Gemini. Add an API key in Settings."
-                )
-                return
-            }
-            subtitleLanguage == "am" && geminiAvailable -> "gemini"
-            subtitleLanguage == "am" -> {
-                _uiState.value = _uiState.value.copy(
-                    statusMessage = "Amharic live captions require Gemini. Add a Gemini API key in Settings."
-                )
-                return
-            }
+            !isLiveMode -> "android"
             preferredProvider == "deepgram" && deepgramAvailable -> "deepgram"
             preferredProvider == "gemini" && geminiAvailable -> "gemini"
-            deepgramAvailable -> "deepgram"
+            subtitleLanguage == "en" && deepgramAvailable -> "deepgram"
+            subtitleLanguage == "en" && geminiAvailable -> "gemini"
+            subtitleLanguage == "am" && geminiAvailable -> "gemini"
             geminiAvailable -> "gemini"
-            else -> {
-                _uiState.value = _uiState.value.copy(
-                    statusMessage = "Add a Gemini or Deepgram API key in Settings to use live captions."
-                )
-                return
-            }
+            deepgramAvailable -> "deepgram"
+            else -> "android"
         }
         val providerFallbackMessage = when {
             selectedProvider == "android" ->
@@ -781,7 +775,7 @@ class RecorderViewModel(
         }
 
         currentNoteId = UUID.randomUUID().toString()
-        isUsingCloudLiveCapture = isLiveMode
+        isUsingCloudLiveCapture = isLiveMode && selectedProvider != "android"
         isUsingDeepgram = isUsingCloudLiveCapture && selectedProvider == "deepgram"
         deepgramTranscriber = null
         _uiState.value = _uiState.value.copy(liveCaptionProvider = selectedProvider)
@@ -796,9 +790,6 @@ class RecorderViewModel(
         cloudTranscriptBuilder.setLength(0)
         subtitleCues.clear()
         translatedCueTexts.clear()
-        partialTranslationVersion.incrementAndGet()
-        partialTranslationJob?.cancel()
-        partialTranslationJob = null
 
         if (isUsingDeepgram) {
             val transcriber = createDeepgramTranscriber()
@@ -848,26 +839,34 @@ class RecorderViewModel(
             return
         }
 
-        val started = if (selectedProvider == "android") {
+        if (isLiveMode && selectedProvider == "android") {
+            if (!audioRecorder.startRecording(currentAudioFile!!)) {
+                _uiState.value = _uiState.value.copy(statusMessage = "Could not access microphone.")
+                return
+            }
             liveSpeechRecognizer.startListening(subtitleLanguage)
-            true
-        } else if (isUsingCloudLiveCapture) {
-            startLiveAudioCapture()
-        } else {
-            audioRecorder.startRecording(currentAudioFile!!)
-        }
-        if (!started) {
-            _uiState.value = _uiState.value.copy(statusMessage = "Could not access microphone.")
+            beginRecordingUi(providerFallbackMessage ?: "Listening for live captions...")
             return
         }
 
-        beginRecordingUi(
-            when {
-                providerFallbackMessage != null -> providerFallbackMessage
-                isUsingCloudLiveCapture -> "Listening for live captions..."
-                else -> "Recording high-fidelity audio..."
+        if (isUsingCloudLiveCapture) {
+            if (!startLiveAudioCapture()) {
+                currentAudioFile?.delete()
+                _uiState.value = _uiState.value.copy(
+                    state = RecordingState.IDLE,
+                    statusMessage = "Could not access microphone."
+                )
+                return
             }
-        )
+            beginRecordingUi(providerFallbackMessage ?: "Listening for live captions...")
+            return
+        }
+
+        if (!audioRecorder.startRecording(currentAudioFile!!)) {
+            _uiState.value = _uiState.value.copy(statusMessage = "Could not access microphone.")
+            return
+        }
+        beginRecordingUi("Recording high-fidelity audio...")
     }
 
     private fun startLiveAudioCapture(deepgram: DeepgramLiveTranscriber? = null): Boolean {
@@ -981,41 +980,49 @@ class RecorderViewModel(
     private fun createDeepgramTranscriber() = DeepgramLiveTranscriber(
         onFinalTranscript = { text, startMs, endMs ->
             viewModelScope.launch {
-                partialTranslationVersion.incrementAndGet()
-                partialTranslationJob?.cancel()
-                partialTranslationJob = null
-                val cueIndex: Int
-                synchronized(cloudTranscriptBuilder) {
-                    cueIndex = synchronized(subtitleCues) {
-                        subtitleCues.add(SubtitleCue(startMs, endMs, text))
-                        subtitleCues.lastIndex
+                val appendedCue = synchronized(cloudTranscriptBuilder) {
+                    val previousEndMs = synchronized(subtitleCues) {
+                        subtitleCues.lastOrNull()?.endMs
                     }
-                    cloudTranscriptBuilder.append(if (cloudTranscriptBuilder.isNotEmpty()) " " else "").append(text)
-                    val transcript = cloudTranscriptBuilder.toString().trim()
-                    _uiState.value = _uiState.value.copy(
-                        liveTranscript = transcript,
-                        partialTranscript = "",
-                        translatedPartialTranscript = "",
-                        statusMessage = "Live caption updated"
+                    val merged = TranscriptTextMerger.merge(
+                        existing = cloudTranscriptBuilder.toString(),
+                        incoming = text,
+                        audioOverlapsPrevious = previousEndMs != null && startMs < previousEndMs
                     )
-                    handleVoiceCommands(transcript)
+                    if (merged.appendedText.isBlank()) {
+                        null
+                    } else {
+                        cloudTranscriptBuilder.setLength(0)
+                        cloudTranscriptBuilder.append(merged.text)
+                        val cueIndex = synchronized(subtitleCues) {
+                            subtitleCues.add(SubtitleCue(startMs, endMs, merged.appendedText))
+                            subtitleCues.lastIndex
+                        }
+                        val transcript = merged.text
+                        _uiState.value = _uiState.value.copy(
+                            liveTranscript = transcript,
+                            partialTranscript = "",
+                            currentCaption = merged.appendedText,
+                            translatedCurrentCaption = "",
+                            translatedPartialTranscript = "",
+                            statusMessage = "Live caption updated"
+                        )
+                        handleVoiceCommands(transcript)
+                        cueIndex to merged.appendedText
+                    }
                 }
-                queueCaptionTranslation(cueIndex, text)
+                appendedCue?.let { (cueIndex, appendedText) ->
+                    queueCaptionTranslation(cueIndex, appendedText)
+                }
             }
         },
         onInterimTranscript = { transcript ->
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(
                     partialTranscript = transcript,
-                    translatedPartialTranscript = if (transcript.isBlank()) "" else _uiState.value.translatedPartialTranscript
+                    currentCaption = transcript.ifBlank { _uiState.value.currentCaption },
+                    translatedPartialTranscript = ""
                 )
-                if (transcript.isBlank()) {
-                    partialTranslationVersion.incrementAndGet()
-                    partialTranslationJob?.cancel()
-                    partialTranslationJob = null
-                } else {
-                    schedulePartialTranslation(transcript)
-                }
             }
         },
         onStatus = { status ->
@@ -1053,6 +1060,8 @@ class RecorderViewModel(
             durationSeconds = 0L,
             liveTranscript = "",
             partialTranscript = "",
+            currentCaption = "",
+            translatedCurrentCaption = "",
             translatedTranscript = "",
             translatedPartialTranscript = "",
             amplitudes = emptyList(),
@@ -1062,11 +1071,22 @@ class RecorderViewModel(
         startTimer()
     }
 
+    private fun latestCaptionSentence(transcript: String): String {
+        val normalized = transcript.trim()
+        if (normalized.isBlank()) return ""
+        val boundaries = normalized.indices.filter { index ->
+            normalized[index] == '.' || normalized[index] == '!' || normalized[index] == '?' || normalized[index] == '\n'
+        }
+        val lastBoundary = boundaries.lastOrNull()
+        return if (lastBoundary != null) normalized.substring(lastBoundary + 1).trim().ifBlank {
+            normalized.substringAfterLast(normalized[lastBoundary])
+                .trim()
+                .ifBlank { normalized }
+        } else normalized.takeLast(180).trim().substringAfter(' ', normalized.takeLast(180).trim())
+    }
+
     private fun startTimer() {
         timerJob?.cancel()
-        partialTranslationVersion.incrementAndGet()
-        partialTranslationJob?.cancel()
-        partialTranslationJob = null
         timerJob = viewModelScope.launch {
             while (isActive) {
                 delay(1000)
@@ -1082,13 +1102,16 @@ class RecorderViewModel(
 
     fun pauseRecording() {
         if (_uiState.value.state != RecordingState.RECORDING) return
+        try {
+            audioRecorder.pauseRecording()
+        } catch (_: Exception) {}
+        try {
+            liveAudioCapture.pauseRecording()
+        } catch (_: Exception) {}
         if (_uiState.value.liveCaptionProvider == "android") {
             liveSpeechRecognizer.pauseListening()
         } else if (isUsingCloudLiveCapture) {
-            liveAudioCapture.pauseRecording()
             deepgramTranscriber?.setPaused(true)
-        } else {
-            audioRecorder.pauseRecording()
         }
         _uiState.value = _uiState.value.copy(
             state = RecordingState.PAUSED,
@@ -1098,13 +1121,16 @@ class RecorderViewModel(
 
     fun resumeRecording() {
         if (_uiState.value.state != RecordingState.PAUSED) return
+        try {
+            audioRecorder.resumeRecording()
+        } catch (_: Exception) {}
+        try {
+            liveAudioCapture.resumeRecording()
+        } catch (_: Exception) {}
         if (_uiState.value.liveCaptionProvider == "android") {
             liveSpeechRecognizer.resumeListening()
         } else if (isUsingCloudLiveCapture) {
-            liveAudioCapture.resumeRecording()
             deepgramTranscriber?.setPaused(false)
-        } else {
-            audioRecorder.resumeRecording()
         }
         _uiState.value = _uiState.value.copy(
             state = RecordingState.RECORDING,
@@ -1120,9 +1146,6 @@ class RecorderViewModel(
         if (_uiState.value.state !in setOf(RecordingState.RECORDING, RecordingState.PAUSED)) return
         val totalDuration = _uiState.value.durationSeconds
         timerJob?.cancel()
-        partialTranslationVersion.incrementAndGet()
-        partialTranslationJob?.cancel()
-        partialTranslationJob = null
         val noteId = currentNoteId
         val audioFile = currentAudioFile ?: if (isUsingCloudLiveCapture) {
             fileStorageManager.getLiveAudioFile(noteId)
@@ -1133,18 +1156,18 @@ class RecorderViewModel(
         val reminderAtMillis = pendingReminderAtMillis
         val commandsToRemove = spokenCommandPhrases.toList()
         val usingCloudLiveCapture = isUsingCloudLiveCapture
+        val usingNativeLiveSpeech = _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
+            _uiState.value.liveCaptionProvider == "android"
         _uiState.value = _uiState.value.copy(
             state = RecordingState.PROCESSING,
             statusMessage = "Saving recording..."
         )
 
         viewModelScope.launch {
-            if (_uiState.value.liveCaptionProvider == "android") {
-                val nativeTranscript = liveSpeechRecognizer.stopListening()
-                if (nativeTranscript.isNotBlank()) {
-                    cloudTranscriptBuilder.setLength(0)
-                    cloudTranscriptBuilder.append(nativeTranscript)
-                }
+            val nativeTranscript = if (usingNativeLiveSpeech) {
+                liveSpeechRecognizer.stopListening()
+            } else {
+                ""
             }
             if (usingCloudLiveCapture) {
                 liveAudioCapture.stopRecording()
@@ -1167,7 +1190,7 @@ class RecorderViewModel(
             val finalLiveTranscript = if (usingCloudLiveCapture) {
                 cloudTranscriptBuilder.toString().trim()
             } else {
-                ""
+                nativeTranscript
             }
             val immediateTitle = if (finalLiveTranscript.isNotBlank() && finalLiveTranscript.length > 5) {
                 val firstSentence = finalLiveTranscript.split(Regex("[.!?\\n]")).firstOrNull()?.trim() ?: ""
@@ -1250,13 +1273,13 @@ class RecorderViewModel(
             )
         ) return
         timerJob?.cancel()
-        partialTranslationVersion.incrementAndGet()
-        partialTranslationJob?.cancel()
-        partialTranslationJob = null
         deepgramTranscriber?.cancel()
         deepgramTranscriber = null
-        if (_uiState.value.liveCaptionProvider == "android") {
+        if (_uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
+            _uiState.value.liveCaptionProvider == "android"
+        ) {
             liveSpeechRecognizer.stopListening()
+            audioRecorder.stopRecording()
         } else if (isUsingCloudLiveCapture) {
             liveAudioCapture.stopRecordingNow()
         } else {

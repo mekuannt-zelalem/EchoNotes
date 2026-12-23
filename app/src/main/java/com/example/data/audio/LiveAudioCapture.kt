@@ -257,6 +257,8 @@ class LiveAudioCapture {
     }
 
     private suspend fun emitChunk(directory: File, pcmData: ByteArray, startByte: Long, endByte: Long) {
+        if (!PcmSpeechActivityDetector.containsSpeechLikeActivity(pcmData)) return
+
         val chunkFile = File(directory, "live_caption_${nextChunkNumber++}.wav")
         try {
             withContext(Dispatchers.IO) {
@@ -297,3 +299,41 @@ class LiveAudioCapture {
         file.writeInt(Integer.reverseBytes(dataSize))
     }
 }
+
+internal object PcmSpeechActivityDetector {
+    private const val BYTES_PER_SAMPLE = 2
+    private const val FRAME_DURATION_MS = 20
+    private const val SAMPLE_RATE = 16_000
+    private const val FRAME_SAMPLES = SAMPLE_RATE * FRAME_DURATION_MS / 1_000
+    private const val RMS_THRESHOLD = 0.012
+    private const val PEAK_THRESHOLD = 0.025
+    private const val REQUIRED_ACTIVE_FRAMES = 3
+
+    fun containsSpeechLikeActivity(pcmData: ByteArray): Boolean {
+        val totalSamples = pcmData.size / BYTES_PER_SAMPLE
+        if (totalSamples < FRAME_SAMPLES * REQUIRED_ACTIVE_FRAMES) return false
+
+        var activeFrames = 0
+        var frameStart = 0
+        while (frameStart + FRAME_SAMPLES <= totalSamples) {
+            var sumSquares = 0.0
+            var peak = 0
+            for (sampleIndex in frameStart until frameStart + FRAME_SAMPLES) {
+                val byteIndex = sampleIndex * BYTES_PER_SAMPLE
+                val sample = ((pcmData[byteIndex + 1].toInt() shl 8) or
+                    (pcmData[byteIndex].toInt() and 0xff)).toShort().toInt()
+                val magnitude = kotlin.math.abs(sample)
+                peak = maxOf(peak, magnitude)
+                sumSquares += sample.toDouble() * sample
+            }
+            val rms = kotlin.math.sqrt(sumSquares / FRAME_SAMPLES) / Short.MAX_VALUE
+            if (rms >= RMS_THRESHOLD && peak >= PEAK_THRESHOLD * Short.MAX_VALUE) {
+                activeFrames++
+                if (activeFrames >= REQUIRED_ACTIVE_FRAMES) return true
+            }
+            frameStart += FRAME_SAMPLES
+        }
+        return false
+    }
+}
+

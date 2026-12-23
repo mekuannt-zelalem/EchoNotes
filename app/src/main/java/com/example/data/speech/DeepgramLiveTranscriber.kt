@@ -41,15 +41,15 @@ class DeepgramLiveTranscriber(
             "Deepgram captions do not support Amharic in this app. Select Auto or English, or use Gemini."
         }
 
-        val languageParameter = when (language) {
-            "en" -> "en-US"
-            else -> "multi"
-        }
+        val usesMultilingualModel = language != "en"
+        val model = if (usesMultilingualModel) "nova-2" else "nova-3"
+        val languageParameter = if (usesMultilingualModel) "multi" else "en-US"
         val request = Request.Builder()
             .url(
                 "wss://api.deepgram.com/v1/listen" +
-                    "?model=nova-3&encoding=linear16&sample_rate=16000&channels=1" +
-                    "&interim_results=true&smart_format=true&language=$languageParameter" +
+                    "?model=$model&encoding=linear16&sample_rate=16000&channels=1" +
+                    "&interim_results=true&smart_format=false&punctuate=false&filler_words=true" +
+                    "&language=$languageParameter" +
                     "&endpointing=200&utterance_end_ms=1000"
             )
             .header("Authorization", "Token $apiKey")

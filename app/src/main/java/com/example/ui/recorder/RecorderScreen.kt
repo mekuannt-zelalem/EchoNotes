@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -29,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,12 +39,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -55,7 +52,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +63,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,12 +95,9 @@ import com.example.ui.theme.StitchBackground
 import com.example.ui.theme.StitchCardOutline
 import com.example.ui.theme.StitchCyan
 import com.example.ui.theme.StitchCyanContainer
-import com.example.ui.theme.StitchCyanText
 import com.example.ui.theme.StitchGreen
-import com.example.ui.theme.StitchGreenContainer
 import com.example.ui.theme.StitchPurple
 import com.example.ui.theme.StitchPurpleContainer
-import com.example.ui.theme.StitchPurpleGradientEnd
 import com.example.ui.theme.StitchPurpleText
 import com.example.ui.theme.StitchRed
 import com.example.ui.theme.StitchRedContainer
@@ -189,12 +184,18 @@ fun RecorderScreen(
             .navigationBarsPadding()
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header: Close X, "LIVE RECORDING Session #408 • Stereo", "● 48kHz HD" pill
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Header: Close control, recording state, and microphone status.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -231,7 +232,7 @@ fun RecorderScreen(
                         letterSpacing = 1.sp
                     )
                     Text(
-                        text = "Session #408 • Stereo",
+                        text = if (uiState.state == RecordingState.IDLE) "Live captions · Accurate audio" else "Microphone recording",
                         fontSize = 12.sp,
                         color = StitchTextMuted
                     )
@@ -254,7 +255,7 @@ fun RecorderScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "48kHz HD",
+                            text = if (uiState.state == RecordingState.RECORDING) "MIC ON" else "READY",
                             fontSize = 11.sp,
                             color = StitchTextSecondary,
                             fontWeight = FontWeight.SemiBold
@@ -399,29 +400,23 @@ fun RecorderScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .background(StitchSurface)
                             .border(1.dp, StitchCardOutline, RoundedCornerShape(16.dp))
-                            .padding(2.dp),
+                            .padding(3.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val countdownOptions = listOf(0, 3, 5, 10)
-                        val countdownLabels = mapOf(0 to "⏱️ Off", 3 to "⏱️ 3s", 5 to "⏱️ 5s", 10 to "⏱️ 10s")
-                        countdownOptions.forEach { sec ->
-                            val isSelected = uiState.countdownSeconds == sec
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) StitchPurple else Color.Transparent,
+                        listOf(0 to "Off", 3 to "3s", 5 to "5s", 10 to "10s").forEach { (seconds, label) ->
+                            val selected = uiState.countdownSeconds == seconds
+                            Text(
+                                text = label,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { viewModel.setCountdown(sec) }
-                            ) {
-                                Text(
-                                    text = countdownLabels[sec] ?: "$sec s",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else StitchTextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) StitchPurple else Color.Transparent)
+                                    .clickable { viewModel.setCountdown(seconds) }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) Color.White else StitchTextSecondary
+                            )
                         }
                     }
                 }
@@ -429,29 +424,30 @@ fun RecorderScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING) {
-                    Row(
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        contentPadding = PaddingValues(horizontal = 2.dp)
                     ) {
                         val engineName = when (uiState.liveCaptionProvider) {
                             "deepgram" -> "Deepgram"
                             "android" -> "Android"
                             else -> "Gemini"
                         }
-                        Text("$engineName · Language:", fontSize = 11.sp, color = StitchTextMuted)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        listOf("auto" to "Auto", "en" to "English", "am" to "Amharic", "om" to "Afaan Oromo").forEach { (code, label) ->
+                        item {
+                            Text("$engineName · Spoken language:", fontSize = 11.sp, color = StitchTextMuted)
+                        }
+                        items(listOf("auto" to "Auto", "en" to "English", "am" to "Amharic", "om" to "Afaan Oromo")) { (code, label) ->
                             val selected = uiState.subtitleLanguage == code
                             Text(
                                 text = label,
                                 modifier = Modifier
-                                    .padding(horizontal = 2.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) StitchPurpleContainer else StitchSurface)
                                     .clickable { viewModel.setSubtitleLanguage(code) }
-                                    .padding(horizontal = 7.dp, vertical = 5.dp),
-                                fontSize = 10.sp,
+                                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                                fontSize = 11.sp,
                                 color = if (selected) StitchPurpleText else StitchTextSecondary,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -459,53 +455,53 @@ fun RecorderScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    Row(
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        contentPadding = PaddingValues(horizontal = 2.dp)
                     ) {
-                        Text(
-                            text = "Translate with Gemini:",
-                            fontSize = 11.sp,
-                            color = StitchTextMuted,
-                            modifier = Modifier.padding(end = 4.dp)
-                        )
-                        listOf("en" to "English", "am" to "Amharic", "om" to "Afaan Oromo").forEach { (code, label) ->
-                            val selected = uiState.translationEnabled && uiState.translationLanguage == code
+                        item {
+                            Text("Caption output:", fontSize = 11.sp, color = StitchTextMuted)
+                        }
+                        items(listOf("original" to "Original", "en" to "English", "am" to "Amharic", "om" to "Afaan Oromo")) { (code, label) ->
+                            val selected = if (code == "original") {
+                                !uiState.translationEnabled
+                            } else {
+                                uiState.translationEnabled && uiState.translationLanguage == code
+                            }
                             Text(
                                 text = if (selected) "✓ $label" else label,
                                 modifier = Modifier
-                                    .padding(horizontal = 3.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) StitchCyanContainer else StitchSurface)
                                     .clickable {
-                                        viewModel.setLiveTranslation(
-                                            enabled = !selected,
-                                            targetLanguage = code
-                                        )
+                                        if (code == "original") {
+                                            viewModel.setLiveTranslation(false, uiState.translationLanguage)
+                                        } else {
+                                            viewModel.setLiveTranslation(true, code)
+                                        }
                                     }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                                fontSize = 10.sp,
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                fontSize = 11.sp,
                                 color = if (selected) StitchCyan else StitchTextSecondary,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
-                        if (uiState.translationEnabled) {
-                            Text(
-                                text = "Off",
-                                modifier = Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(StitchSurface)
-                                    .clickable {
-                                        viewModel.setLiveTranslation(false, uiState.translationLanguage)
-                                    }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                                fontSize = 10.sp,
-                                color = StitchTextSecondary
-                            )
-                        }
                     }
+                    Text(
+                        text = if (uiState.translationEnabled) {
+                            "Translated captions may arrive slightly after speech. Choose Original for verbatim, fastest captions."
+                        } else {
+                            "Original shows the recognized words without translation."
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, top = 3.dp),
+                        fontSize = 10.sp,
+                        color = StitchTextMuted,
+                        maxLines = 2
+                    )
                 }
 
                 // Category selector pills
@@ -617,67 +613,6 @@ fun RecorderScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Remote Voice Boost & Noise Filter Active Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = StitchCyanContainer
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.GraphicEq,
-                            contentDescription = null,
-                            tint = StitchCyan,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Remote Voice Gain & Noise Filter Active",
-                            fontSize = 10.sp,
-                            color = StitchCyan,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
-                if (uiState.state == RecordingState.IDLE) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(StitchSurface)
-                            .border(1.dp, StitchCardOutline, RoundedCornerShape(16.dp))
-                            .padding(2.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val countdownOptions = listOf(0, 3, 5, 10)
-                        val countdownLabels = mapOf(0 to "⏱️ Off", 3 to "⏱️ 3s", 5 to "⏱️ 5s", 10 to "⏱️ 10s")
-                        countdownOptions.forEach { sec ->
-                            val isSelected = uiState.countdownSeconds == sec
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) StitchPurple else Color.Transparent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { viewModel.setCountdown(sec) }
-                            ) {
-                                Text(
-                                    text = countdownLabels[sec] ?: "$sec s",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else StitchTextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
                 if (uiState.transcriptionMode == TranscriptionMode.ACCURATE_STT) {
                     // Keep the waveform in accurate-recording mode; live mode uses this space for captions.
                     StitchWaveformCanvas(
@@ -699,40 +634,6 @@ fun RecorderScreen(
                     }
                 }
 
-                if (uiState.state == RecordingState.IDLE) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(StitchSurface)
-                            .border(1.dp, StitchCardOutline, RoundedCornerShape(16.dp))
-                            .padding(2.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val countdownOptions = listOf(0, 3, 5, 10)
-                        val countdownLabels = mapOf(0 to "⏱️ Off", 3 to "⏱️ 3s", 5 to "⏱️ 5s", 10 to "⏱️ 10s")
-                        countdownOptions.forEach { sec ->
-                            val isSelected = uiState.countdownSeconds == sec
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) StitchPurple else Color.Transparent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { viewModel.setCountdown(sec) }
-                            ) {
-                                Text(
-                                    text = countdownLabels[sec] ?: "$sec s",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else StitchTextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Middle Content Card: Live Stream vs Accurate STT
@@ -741,7 +642,7 @@ fun RecorderScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .heightIn(min = 260.dp, max = 340.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = StitchSurface),
                         border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
@@ -837,17 +738,8 @@ fun RecorderScreen(
                                         fontSize = 10.sp,
                                         color = StitchTextMuted
                                     )
-                                    val hasCaptionText = uiState.liveTranscript.isNotBlank() ||
+                                    val hasCaptionText = uiState.currentCaption.isNotBlank() ||
                                         uiState.partialTranscript.isNotBlank()
-                                    val recentTranscript = uiState.liveTranscript
-                                        .takeLast(180)
-                                        .let { recent ->
-                                            if (recent.length < uiState.liveTranscript.length) {
-                                                recent.substringAfter(' ', recent)
-                                            } else {
-                                                recent
-                                            }
-                                        }
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
@@ -860,23 +752,35 @@ fun RecorderScreen(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
-                                            val visibleCaption = uiState.partialTranscript.ifBlank { recentTranscript }
+                                            val visibleCaption = if (uiState.translationEnabled) {
+                                                uiState.translatedCurrentCaption.ifBlank {
+                                                    uiState.currentCaption
+                                                }
+                                            } else {
+                                                uiState.currentCaption
+                                            }
                                             if (visibleCaption.isNotBlank()) {
                                                 Text(
                                                     text = visibleCaption,
                                                     modifier = Modifier.fillMaxWidth(),
-                                                    fontSize = 19.sp,
-                                                    color = if (uiState.partialTranscript.isNotBlank()) StitchCyan else StitchTextPrimary,
+                                                    fontSize = 20.sp,
+                                                    color = if (uiState.translationEnabled) StitchCyan else StitchTextPrimary,
                                                     fontWeight = FontWeight.Medium,
                                                     lineHeight = 26.sp,
                                                     textAlign = TextAlign.Center,
                                                     maxLines = 4
                                                 )
+                                            } else if (uiState.translationEnabled && uiState.currentCaption.isNotBlank()) {
+                                                Text(
+                                                    text = "Translating to ${uiState.translationLanguage.uppercase()}…",
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    fontSize = 14.sp,
+                                                    color = StitchTextMuted,
+                                                    textAlign = TextAlign.Center
+                                                )
                                             } else {
                                                 Text(
-                                                    text = uiState.statusMessage.ifBlank {
-                                                        "Speak to display captions here..."
-                                                    },
+                                                    text = "Speak to display captions here...",
                                                     modifier = Modifier.fillMaxWidth(),
                                                     fontSize = 14.sp,
                                                     color = StitchTextMuted,
@@ -885,34 +789,6 @@ fun RecorderScreen(
                                                 )
                                             }
 
-                                            val visibleTranslation = uiState.translatedPartialTranscript.ifBlank {
-                                                uiState.translatedTranscript.takeLast(140).trimStart()
-                                            }
-                                            if (visibleTranslation.isNotBlank()) {
-                                                Spacer(modifier = Modifier.height(10.dp))
-                                                Text(
-                                                    text = visibleTranslation,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    fontSize = 17.sp,
-                                                    color = StitchCyan,
-                                                    fontWeight = FontWeight.Medium,
-                                                    lineHeight = 23.sp,
-                                                    textAlign = TextAlign.Center,
-                                                    maxLines = 3
-                                                )
-                                            } else if (uiState.translationEnabled && hasCaptionText) {
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Text(
-                                                    text = if (uiState.statusMessage.startsWith("Translation failed:")) {
-                                                        uiState.statusMessage
-                                                    } else {
-                                                        "Translating to ${uiState.translationLanguage.uppercase()}..."
-                                                    },
-                                                    fontSize = 11.sp,
-                                                    color = StitchTextMuted,
-                                                    textAlign = TextAlign.Center
-                                                )
-                                            }
                                         }
                                     }
                                     if (hasCaptionText && uiState.statusMessage.isNotBlank()) {
@@ -933,7 +809,7 @@ fun RecorderScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .heightIn(min = 240.dp, max = 300.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = StitchSurface),
                         border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
@@ -1010,14 +886,15 @@ fun RecorderScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+            }
+            }
 
-                // Bottom Controls Row: Discard (round), Pause (round glow), Finish (pill)
-                Row(
+            // Dock the recording actions outside the scrolling content.
+            Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Discard
@@ -1136,7 +1013,6 @@ fun RecorderScreen(
                         Text("Save & AI", fontSize = 11.sp, color = StitchTextMuted)
                     }
                 }
-            }
         }
 
         uiState.pendingRecording?.let { pending ->

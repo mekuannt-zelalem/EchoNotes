@@ -709,7 +709,6 @@ fun NoteDetailScreen(
                             editingCueIndex = index
                             editingCueText = cue.text
                             editingCueSpeaker = cue.speakerLabel
-                            viewModel.playFromSubtitle(cue)
                         },
                         onTextSizeChange = viewModel::setSubtitleTextSize,
                         onTogglePosition = viewModel::toggleSubtitlePosition
@@ -745,7 +744,6 @@ fun NoteDetailScreen(
                             editingCueIndex = index
                             editingCueText = cue.text
                             editingCueSpeaker = cue.speakerLabel
-                            viewModel.playFromSubtitle(cue)
                         },
                         onTextSizeChange = viewModel::setSubtitleTextSize,
                         onTogglePosition = viewModel::toggleSubtitlePosition

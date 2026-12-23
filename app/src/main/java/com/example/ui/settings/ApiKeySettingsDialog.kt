@@ -566,7 +566,7 @@ fun ApiKeySettingsDialog(
                                 onStatus = {}
                             )
                             try {
-                                transcriber.connect(candidate, "en")
+                                transcriber.connect(candidate, "auto")
                                 deepgramTestResult = "Deepgram connection succeeded. The key can start live captions."
                             } catch (e: CancellationException) {
                                 throw e
