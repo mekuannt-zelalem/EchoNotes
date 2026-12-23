@@ -364,7 +364,7 @@ object BackgroundTranscriptionManager {
         transcript: String,
         targetLanguage: String
     ): String {
-        val language = targetLanguage.takeIf { it in setOf("en", "am") }
+        val language = targetLanguage.takeIf { it in setOf("en", "am", "om") }
             ?: throw IllegalArgumentException("Unsupported translation language: $targetLanguage")
         val chunks = mutableListOf<String>()
         var start = 0

@@ -194,7 +194,7 @@ class UserPreferencesManager(context: Context) {
     fun getSubtitleLanguage(): String = prefs.getString(KEY_SUBTITLE_LANGUAGE, "auto") ?: "auto"
 
     fun setSubtitleLanguage(language: String) {
-        require(language in setOf("auto", "en", "am")) { "Unsupported subtitle language: $language" }
+        require(language in setOf("auto", "en", "am", "om")) { "Unsupported subtitle language: $language" }
         prefs.edit().putString(KEY_SUBTITLE_LANGUAGE, language).apply()
     }
 
@@ -207,7 +207,7 @@ class UserPreferencesManager(context: Context) {
     fun getTranslationLanguage(): String = prefs.getString(KEY_TRANSLATION_LANGUAGE, "en") ?: "en"
 
     fun setTranslationLanguage(language: String) {
-        require(language in setOf("en", "am")) { "Unsupported translation language: $language" }
+        require(language in setOf("en", "am", "om")) { "Unsupported translation language: $language" }
         prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, language).apply()
     }
 

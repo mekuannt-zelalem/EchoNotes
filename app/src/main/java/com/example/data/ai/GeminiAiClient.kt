@@ -1110,7 +1110,7 @@ class GeminiAiClient(private val context: Context? = null) {
         startMs: Long,
         endMs: Long
     ): SpeechTranscriptionResult {
-        require(preferredLanguage in setOf("auto", "en", "am")) {
+        require(preferredLanguage in setOf("auto", "en", "am", "om")) {
             "Unsupported subtitle language: $preferredLanguage"
         }
         require(startMs >= 0L && endMs > startMs) { "Invalid audio chunk timestamps." }
