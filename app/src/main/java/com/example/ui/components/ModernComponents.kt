@@ -78,43 +78,69 @@ fun BottomNavigationBar(
         Triple("Home", Screen.Dashboard.route, Icons.Default.Home),
         Triple("Favorites", Screen.Favorites.route, Icons.Default.Favorite),
         Triple("Record", Screen.Recorder.route, Icons.Default.Mic),
-        Triple("Study AI", "ai_study", Icons.Default.School),
-        Triple("Translate", "translation", Icons.Default.Translate),
+        Triple("Study AI", Screen.AiStudyAssistant.route, Icons.Default.School),
+        Triple("Translate", Screen.Translation.route, Icons.Default.Translate),
         Triple("Settings", Screen.Settings.route, Icons.Default.Settings)
     )
 
-    NavigationBar(
-        containerColor = StitchSurface,
-        tonalElevation = 8.dp
+    val isDark = ThemeManager.isDarkTheme
+    val navBgColor = if (isDark) Color(0xFF1E1E1E) else Color.White
+    val selectedIconColor = if (isDark) Color.White else WavelogsAccentOrange
+    val selectedLabelColor = if (isDark) Color.White else WavelogsAccentOrange
+    val unselectedColor = if (isDark) Color(0xFFBDBDBD) else Color(0xFF555555)
+    val indicatorColor = if (isDark) Color(0xFF252525) else Color.Transparent
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = navBgColor,
+        shadowElevation = 6.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (isDark) Color(0xFF333333) else Color(0xFFEEEEEE)
+        )
     ) {
-        items.forEach { (label, route, icon) ->
-            val selected = currentRoute == route
-            NavigationBarItem(
-                icon = {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = if (selected) StitchPurple else StitchTextSecondary
+        NavigationBar(
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            modifier = Modifier.padding(vertical = 2.dp)
+        ) {
+            items.forEach { (label, route, icon) ->
+                val selected = currentRoute == route
+                NavigationBarItem(
+                    icon = {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = if (selected) selectedIconColor else unselectedColor
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) selectedLabelColor else unselectedColor,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1
+                        )
+                    },
+                    selected = selected,
+                    onClick = {
+                        if (currentRoute != route) {
+                            onNavigate(route)
+                        }
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        indicatorColor = indicatorColor,
+                        selectedIconColor = selectedIconColor,
+                        unselectedIconColor = unselectedColor,
+                        selectedTextColor = selectedLabelColor,
+                        unselectedTextColor = unselectedColor
                     )
-                },
-                label = {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) StitchPurple else StitchTextSecondary,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                    )
-                },
-                selected = selected,
-                onClick = {
-                    if (currentRoute != route) {
-                        onNavigate(route)
-                    }
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    indicatorColor = StitchPurpleContainer
                 )
-            )
+            }
         }
     }
 }
@@ -143,7 +169,7 @@ fun RecordingWaveform(
                     .clip(CircleShape)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(StitchCyan, StitchPurple)
+                            colors = listOf(WavelogsAccentOrange, Color(0xFFFF7043))
                         )
                     )
             )

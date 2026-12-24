@@ -381,7 +381,8 @@ fun EchoNotesApp(
                 },
                 onNavigateToPerformanceAppearance = {
                     navController.navigate(Screen.PerformanceAppearance.route)
-                }
+                },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 

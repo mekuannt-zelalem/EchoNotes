@@ -633,8 +633,8 @@ fun ApiKeySettingsDialog(
                     onDismissRequest()
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = StitchCyan,
-                    contentColor = Color.Black
+                    containerColor = StitchPurple,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.testTag("save_api_key_button")

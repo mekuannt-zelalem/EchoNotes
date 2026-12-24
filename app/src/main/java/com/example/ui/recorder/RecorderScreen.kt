@@ -107,6 +107,8 @@ import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
 import com.example.ui.theme.LocalPerformanceAppearance
+import com.example.ui.theme.WavelogsAccentOrange
+import com.example.ui.theme.stitchPrimaryButtonColor
 
 @Composable
 fun RecorderScreen(
@@ -225,41 +227,38 @@ fun RecorderScreen(
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "LIVE  RECORDING",
+                        text = "LIVE RECORDING",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = StitchTextPrimary,
                         letterSpacing = 1.sp
                     )
-                    Text(
-                        text = if (uiState.state == RecordingState.IDLE) "Live captions · Accurate audio" else "Microphone recording",
-                        fontSize = 12.sp,
-                        color = StitchTextMuted
-                    )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = StitchSurface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                if (uiState.state == RecordingState.RECORDING) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = StitchSurface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(StitchGreen)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (uiState.state == RecordingState.RECORDING) "MIC ON" else "READY",
-                            fontSize = 11.sp,
-                            color = StitchTextSecondary,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(StitchGreen)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "MIC ON",
+                                fontSize = 11.sp,
+                                color = StitchTextSecondary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
@@ -576,62 +575,60 @@ fun RecorderScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Status pill
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = StitchRedContainer,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchRed.copy(alpha = 0.3f))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                if (uiState.state != RecordingState.IDLE) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = StitchRedContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchRed.copy(alpha = 0.3f))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(StitchRed)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = when {
-                                uiState.state == RecordingState.IDLE -> "READY TO RECORD"
-                                uiState.state == RecordingState.CONNECTING -> "CONNECTING TO CAPTIONS"
-                                uiState.state == RecordingState.RECORDING &&
-                                    uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
-                                    "RECORDING & TRANSCRIBING"
-                                uiState.state == RecordingState.RECORDING -> "RECORDING HIGH-FIDELITY AUDIO"
-                                uiState.state == RecordingState.PAUSED -> "RECORDING PAUSED"
-                                else -> "SAVING RECORDING"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = StitchRed,
-                            letterSpacing = 0.5.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(StitchRed)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = when {
+                                    uiState.state == RecordingState.CONNECTING -> "CONNECTING"
+                                    uiState.state == RecordingState.RECORDING -> "RECORDING"
+                                    uiState.state == RecordingState.PAUSED -> "PAUSED"
+                                    else -> "SAVING"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchRed,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                if (uiState.transcriptionMode == TranscriptionMode.ACCURATE_STT) {
-                    // Keep the waveform in accurate-recording mode; live mode uses this space for captions.
-                    StitchWaveformCanvas(
-                        amplitudes = uiState.amplitudes,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(68.dp)
-                    )
+                // Animated audio waveform prominently displayed during recording session
+                StitchWaveformCanvas(
+                    amplitudes = uiState.amplitudes,
+                    isRecording = uiState.state == RecordingState.RECORDING,
+                    isPaused = uiState.state == RecordingState.PAUSED,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(68.dp)
+                )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("-48 dB", fontSize = 11.sp, color = StitchTextMuted)
-                        Text("PEAK: -6.2 dB", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StitchCyan)
-                        Text("0 dB", fontSize = 11.sp, color = StitchTextMuted)
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("-48 dB", fontSize = 11.sp, color = StitchTextMuted)
+                    Text("LIVE AUDIO AMPLITUDE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = WavelogsAccentOrange)
+                    Text("0 dB", fontSize = 11.sp, color = StitchTextMuted)
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -918,13 +915,14 @@ fun RecorderScreen(
                     }
 
                     // Pause / Resume with glowing aura ring
+                    val actionButtonColor = stitchPrimaryButtonColor()
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             modifier = Modifier
                                 .size(68.dp)
                                 .clip(CircleShape)
-                                .background(StitchPurple.copy(alpha = 0.2f))
-                                .border(2.dp, StitchPurple, CircleShape)
+                                .background(actionButtonColor.copy(alpha = 0.2f))
+                                .border(2.dp, actionButtonColor, CircleShape)
                                 .clickable(
                                     enabled = uiState.state == RecordingState.IDLE ||
                                         uiState.state == RecordingState.RECORDING ||
@@ -943,7 +941,7 @@ fun RecorderScreen(
                                 modifier = Modifier
                                     .size(54.dp)
                                     .clip(CircleShape)
-                                    .background(StitchPurple),
+                                    .background(actionButtonColor),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -972,39 +970,37 @@ fun RecorderScreen(
                         )
                     }
 
-                    // Finish pill button (neon cyan gradient with check icon)
+                    // Finish pill button matching Record Note button
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Button(
-                            onClick = { viewModel.finishRecording() },
-                            enabled = uiState.state == RecordingState.RECORDING ||
-                                uiState.state == RecordingState.PAUSED,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                            contentPadding = PaddingValues(0.dp),
+                        val isFinishEnabled = (uiState.state == RecordingState.RECORDING ||
+                            uiState.state == RecordingState.PAUSED) &&
+                            !uiState.statusMessage.startsWith("Saving")
+                        Box(
                             modifier = Modifier
-                                .height(56.dp)
                                 .clip(RoundedCornerShape(28.dp))
                                 .background(
-                                    Brush.horizontalGradient(
-                                        listOf(StitchCyan, StitchPurple)
-                                    )
+                                    WavelogsAccentOrange.copy(alpha = if (isFinishEnabled) 1f else 0.5f)
                                 )
+                                .clickable(enabled = isFinishEnabled) {
+                                    viewModel.finishRecording()
+                                }
                                 .testTag("finish_recording_button")
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 24.dp)
+                                modifier = Modifier.padding(horizontal = 26.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    contentDescription = "Finish",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.White
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Finish",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
                                     color = Color.White
                                 )
                             }
@@ -1133,10 +1129,12 @@ fun RecorderScreen(
 @Composable
 private fun StitchWaveformCanvas(
     amplitudes: List<Float>,
+    isRecording: Boolean,
+    isPaused: Boolean,
     modifier: Modifier = Modifier
 ) {
     val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
-    val pulse = if (animationMode == AppAnimationMode.OFF) {
+    val pulse = if (animationMode == AppAnimationMode.OFF || isPaused || !isRecording) {
         1f
     } else {
         val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -1155,7 +1153,11 @@ private fun StitchWaveformCanvas(
         animatedPulse
     }
 
-    val surfaceVariant = StitchSurfaceVariant
+    val primaryOrange = WavelogsAccentOrange
+    val coralOrange = Color(0xFFFF7043)
+    val lightCoral = Color(0xFFFFAB91)
+    val pausedOrange = WavelogsAccentOrange.copy(alpha = 0.45f)
+    val inactiveColor = Color(0xFFEEEEEE)
 
     Canvas(modifier = modifier) {
         val totalBars = 36
@@ -1164,27 +1166,31 @@ private fun StitchWaveformCanvas(
         val centerY = size.height / 2f
 
         for (i in 0 until totalBars) {
-            val amp = if (amplitudes.isNotEmpty()) {
+            val rawAmp = if (amplitudes.isNotEmpty()) {
                 val idx = (amplitudes.size - 1) - (totalBars - 1 - i)
                 if (idx in amplitudes.indices) amplitudes[idx] else 0.15f
             } else {
-                0.2f
+                if (isRecording) 0.25f else 0.12f
             }
 
+            val amp = if (isPaused) rawAmp * 0.7f else rawAmp
             val dynamicHeight = (amp * (size.height * 0.9f) * pulse).coerceIn(8f, size.height * 0.95f)
             val x = i * (barWidth + spacing)
             val top = centerY - dynamicHeight / 2f
 
-            val isMiddleActive = i in 12..24
-            val barBrush = if (isMiddleActive) {
-                Brush.verticalGradient(
-                    colors = listOf(StitchCyan, StitchPurple),
+            val barBrush = when {
+                isPaused -> Brush.verticalGradient(
+                    colors = listOf(pausedOrange, pausedOrange.copy(alpha = 0.6f)),
                     startY = top,
                     endY = top + dynamicHeight
                 )
-            } else {
-                Brush.verticalGradient(
-                    colors = listOf(StitchPurple.copy(alpha = 0.6f), surfaceVariant),
+                isRecording -> Brush.verticalGradient(
+                    colors = listOf(primaryOrange, coralOrange),
+                    startY = top,
+                    endY = top + dynamicHeight
+                )
+                else -> Brush.verticalGradient(
+                    colors = listOf(lightCoral, inactiveColor),
                     startY = top,
                     endY = top + dynamicHeight
                 )

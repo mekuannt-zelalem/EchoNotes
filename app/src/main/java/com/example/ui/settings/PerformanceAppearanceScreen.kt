@@ -32,7 +32,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,6 +61,7 @@ import com.example.ui.theme.StitchSurface
 import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.stitchSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,7 +210,7 @@ private fun BatterySaverCard(
             Switch(
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
-                colors = SwitchDefaults.colors(checkedTrackColor = StitchPurple),
+                colors = stitchSwitchColors(),
                 modifier = Modifier
                     .semantics { contentDescription = "Battery Saver Mode" }
                     .testTag("battery_saver_switch")
