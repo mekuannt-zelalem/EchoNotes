@@ -184,12 +184,65 @@ The rules live in `SyncConflictResolver` and are unit-tested.
 
 ## Google Sign-In
 
-- Enable **Google** under Authentication → Sign-in method.
-- Register the SHA-1 and SHA-256 of every signing key (debug and release) in
-  Project settings → Your apps → Android app.
-- The app uses Android Credential Manager and the web OAuth client that the
-  Google Services plugin generates as `default_web_client_id`.
-- A fresh Google ID token is requested for every sign-in attempt; nothing is cached.
+The app uses **Android Credential Manager** with `GetGoogleIdOption` (`androidx.credentials`
++ `credentials-play-services-auth` + `googleid`) and exchanges the returned Google ID token
+for a Firebase session with `GoogleAuthProvider.getCredential(idToken, null)`.
+
+1. Enable **Google** under Firebase Console → Authentication → Sign-in method.
+2. Register the SHA-1 **and** SHA-256 fingerprints of every signing key (debug and release)
+   in Firebase Console → Project settings → Your apps → Android app:
+   - Package name: `com.aistudio.echonotes.kzvbx`
+   - Firebase Android App ID: `1:913705707171:android:0569dcbb02adb451bb4116`
+   - Local debug keystore (`~/.android/debug.keystore`, alias `androiddebugkey`, password `android`):
+     - SHA-1: `11:09:75:EF:DB:7D:0B:85:E7:11:0C:52:5C:84:B6:23:E2:F2:CB:5A`
+     - SHA-256: `31:08:36:19:B3:2A:EE:29:E7:02:59:78:FF:79:AB:F9:68:C2:42:12:A6:CF:9A:85:76:63:F1:75:8F:FC:2F:49`
+   - Release key (`my-upload-key.jks`, or `KEYSTORE_PATH`): compute its own fingerprints,
+     for example:
+     ```bash
+     keytool -list -v -keystore my-upload-key.jks -alias upload
+     ```
+     and add those too.
+3. Re-download `app/google-services.json` after adding the fingerprints. A correctly
+   registered Android app has an `oauth_client` entry with `"client_type": 1` (Android)
+   in addition to `"client_type": 3` (web). The web client becomes
+   `default_web_client_id` (`913705707171-15d5ug04n1coli72clqjcfa71mb4jubm.apps.googleusercontent.com`)
+   and is passed as `setServerClientId(...)`.
+4. Add test Google accounts under Google Cloud Console → OAuth consent screen → Test users
+   while the OAuth app is in Testing mode.
+
+How the flow works:
+
+- `GoogleSignInHelper` resolves the underlying `Activity` from the Compose `Context`
+  (Credential Manager needs an Activity context to show its UI), builds a fresh
+  `GetGoogleIdOption` with `setFilterByAuthorizedAccounts(false)` and a SHA-256-hashed
+  nonce, and passes `GoogleIdTokenCredential.createFrom(...)`'s ID token to Firebase.
+- A fresh ID token is requested on every sign-in attempt; nothing is cached.
+- `GoogleSignInErrorMapper` turns Credential Manager failures into actionable messages.
+  Note that Play Services error **28444** ("This android application is not registered to
+  use OAuth2.0...") is surfaced by Credential Manager as **"No credentials available"**
+  or a cancellation; if that appears after choosing an account, the SHA-1 registration
+  above is missing or the app was signed with an unregistered key. `adb logcat` shows
+  the underlying `[28444]` line from Google Play Services.
+
+Verification (unit tests + on-device integration tests):
+
+```bash
+# Unit tests: google-services.json Android OAuth client, request options,
+# context/Activity resolution, credential parsing, error mapping
+gradle :app:testDebugUnitTest --tests "com.example.*GoogleSignIn*"
+
+# On-device tests: generated google-services resources, Play Services availability,
+# APK signing certificate fingerprint, well-formed request, and the real
+# "Continue with Google" flow opened from the Cloud Sync account dialog.
+gradle :app:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=com.example.ui.auth.GoogleSignInConfigIntegrationTest,com.example.ui.auth.GoogleSignInUiIntegrationTest
+```
+
+`GoogleSignInConfigIntegrationTest` prints the installed APK's SHA-1/SHA-256 fingerprints
+to logcat (`EchoNotes signing certificate SHA-1: ...`) so they can be compared with the
+fingerprints registered in Firebase. `GoogleSignInUiIntegrationTest` signs out, launches
+`MainActivity`, taps **Continue with Google**, and asserts that the dialog reports an
+actionable error (cancelling the system picker if one opens, without selecting an account).
 
 ## Password reset
 

@@ -41,7 +41,8 @@ data class PasswordLinkUiState(
 
 class AuthViewModel(
     private val noteRepository: NoteRepository,
-    private val authManager: FirebaseAuthManager = FirebaseAuthManager.getInstance()
+    private val authManager: FirebaseAuthManager = FirebaseAuthManager.getInstance(),
+    private val googleSignInHelperFactory: (Context) -> GoogleSignInHelper = { GoogleSignInHelper(it) }
 ) : ViewModel() {
 
     val currentUser: StateFlow<FirebaseUser?> = authManager.currentUser
@@ -199,11 +200,17 @@ class AuthViewModel(
      * requested on every attempt.
      */
     fun signInWithGoogle(context: Context, onSuccess: () -> Unit) {
+        val activity = context.findActivity()
+        if (activity == null) {
+            _errorMessage.value = "Open EchoNotes from its main screen to sign in with Google."
+            return
+        }
+
         _isLoading.value = true
         _errorMessage.value = null
 
         viewModelScope.launch {
-            GoogleSignInHelper(context).requestIdToken()
+            googleSignInHelperFactory(activity).requestIdToken()
                 .onSuccess { google ->
                     authManager.signInWithGoogle(
                         idToken = google.idToken,
@@ -223,11 +230,7 @@ class AuthViewModel(
                 }
                 .onFailure { error ->
                     _isLoading.value = false
-                    _errorMessage.value = if (error is GetCredentialCancellationException) {
-                        "Google sign-in cancelled."
-                    } else {
-                        error.localizedMessage ?: "Google sign-in failed."
-                    }
+                    _errorMessage.value = GoogleSignInErrorMapper.message(error, projectId)
                 }
         }
     }
@@ -238,10 +241,17 @@ class AuthViewModel(
      */
     fun linkGoogleAccount(context: Context) {
         val user = currentUser.value ?: return
+        val activity = context.findActivity()
+        if (activity == null) {
+            _linkState.value = GoogleLinkUiState(
+                error = "Open EchoNotes from its main screen to link Google."
+            )
+            return
+        }
         _linkState.value = GoogleLinkUiState(isLinking = true)
 
         viewModelScope.launch {
-            GoogleSignInHelper(context).requestIdToken()
+            googleSignInHelperFactory(activity).requestIdToken()
                 .onSuccess { google ->
                     if (google.email.isNotBlank() &&
                         !google.email.equals(user.email.orEmpty(), ignoreCase = true)
@@ -266,9 +276,9 @@ class AuthViewModel(
                 .onFailure { error ->
                     _linkState.value = GoogleLinkUiState(
                         error = if (error is GetCredentialCancellationException) {
-                            "Google linking cancelled."
+                            "Google account linking cancelled."
                         } else {
-                            error.localizedMessage ?: "Google linking failed."
+                            GoogleSignInErrorMapper.message(error, projectId)
                         }
                     )
                 }

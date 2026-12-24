@@ -39,6 +39,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -419,7 +420,8 @@ fun AuthDialog(
                             Text(
                                 text = err,
                                 color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.testTag("auth_error_message")
                             )
                         }
                     }
@@ -436,7 +438,9 @@ fun AuthDialog(
                     Button(
                         onClick = { viewModel.signInWithGoogle(context) { onDismiss() } },
                         enabled = !isLoading,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("google_signin_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.AccountCircle,
