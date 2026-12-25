@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -214,7 +215,7 @@ fun DashboardScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
-            // Header matching reference Wavelogs screenshot 5.png
+            // Header matching reference screenshot
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -223,7 +224,7 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Orange/Red Waveform Logo Icon matching screenshot
+                    // Logo Icon matching screenshot
                     Box(
                         modifier = Modifier
                             .size(38.dp)
@@ -237,7 +238,7 @@ fun DashboardScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mic,
-                            contentDescription = "Wavelogs",
+                            contentDescription = "EchoNotes",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -245,42 +246,72 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Title: Wavelogs·
                     Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = StitchTextPrimary)) {
-                                append("Wavelogs")
-                            }
-                            withStyle(SpanStyle(color = Color(0xFFFF7A00))) {
-                                append("·")
-                            }
-                        },
+                        text = "EchoNotes",
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = StitchTextPrimary
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Synced pill badge
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = StitchSurface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF5252))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Synced",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StitchTextPrimary
+                            )
+                        }
+                    }
+
                     IconButton(
                         onClick = { /* Search */ },
-                        modifier = Modifier.testTag("dashboard_search_icon")
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, CircleShape)
+                            .testTag("dashboard_search_icon")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
                             tint = StitchTextPrimary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
+
                     IconButton(
                         onClick = onNavigateToRecord,
-                        modifier = Modifier.testTag("dashboard_add_icon")
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, CircleShape)
+                            .testTag("dashboard_add_icon")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = "Add Note",
                             tint = StitchTextPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -519,7 +550,7 @@ fun DashboardScreen(
             ) {
                 items(viewModel.categories) { category ->
                     val isSelected = uiState.selectedCategory == category
-                    val labelText = if (category == "All") "All ${uiState.notes.size}" else category
+                    val labelText = category
 
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -829,6 +860,7 @@ fun StitchNoteCard(
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
     val formattedDate = remember(note.timestamp) { dateFormat.format(Date(note.timestamp)) }
     val wordCount = remember(note.transcript) { if (note.transcript.isNotBlank()) note.transcript.split("\\s+".toRegex()).size else 0 }
+    val isSynced = note.syncState.contains("SYNC", ignoreCase = true)
 
     Card(
         modifier = Modifier
@@ -839,91 +871,162 @@ fun StitchNoteCard(
         colors = CardDefaults.cardColors(containerColor = StitchSurface),
         border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp)
         ) {
-            // Left Audio Icon Badge
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFF7A00).copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Default.Mic,
-                    contentDescription = null,
-                    tint = Color(0xFFFF7A00),
-                    modifier = Modifier.size(22.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Left Audio Icon Badge
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(WavelogsAccentOrange.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = null,
+                            tint = WavelogsAccentOrange,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (note.isLocked) "Protected note" else note.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            ),
+                            color = StitchTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = formattedDate,
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                            Text(
+                                text = "•",
+                                fontSize = 12.sp,
+                                color = StitchTextMuted
+                            )
+                            Text(
+                                text = "$wordCount words",
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
+                    }
+                }
+
+                // Top Right Play Button
+                Surface(
+                    shape = CircleShape,
+                    color = StitchSurfaceVariant,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable(onClick = onClick)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (note.isLocked) "Protected note" else note.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
-                    ),
-                    color = StitchTextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
+            // Bottom Row: Duration Badge, Category Pill, Sync Status
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = formattedDate,
-                        fontSize = 12.sp,
-                        color = StitchTextSecondary
-                    )
-                    Text(
-                        text = "•",
-                        fontSize = 12.sp,
-                        color = StitchTextMuted
-                    )
-                    Text(
-                        text = "$wordCount words",
-                        fontSize = 12.sp,
-                        color = StitchTextSecondary
-                    )
-                }
-            }
+                    // Duration Badge
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = StitchSurfaceVariant
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = null,
+                                tint = StitchTextSecondary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = note.formattedDuration.ifBlank { "00:00" },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StitchTextPrimary
+                            )
+                        }
+                    }
 
-            // Right Duration Badge with Favorite Star
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = StitchSurfaceVariant
-                ) {
-                    Text(
-                        text = note.formattedDuration.ifBlank { "00:00" },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StitchTextPrimary
-                    )
+                    // Category Pill
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFF5252).copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = note.category.ifBlank { "Meetings" },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFFF5252)
+                        )
+                    }
                 }
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(24.dp)
+
+                // Sync Status / Processing
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = if (note.isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = if (note.isFavorite) "Remove from Favorites" else "Add to Favorites",
-                        tint = if (note.isFavorite) StitchRed else StitchTextSecondary
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (isSynced) StitchGreen else WavelogsAccentOrange)
+                    )
+                    Text(
+                        text = if (isSynced) "Synced" else "Processing",
+                        fontSize = 11.sp,
+                        color = StitchTextSecondary,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
