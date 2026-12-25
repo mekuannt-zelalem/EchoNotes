@@ -244,7 +244,7 @@ fun SplashScreen(
                             }
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
-                                imageVector = Icons.Default.AutoAwesome,
+                                imageVector = Icons.Default.Mic,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(30.dp)

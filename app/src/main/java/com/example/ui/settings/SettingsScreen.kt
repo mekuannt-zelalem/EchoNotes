@@ -46,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +71,7 @@ import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
 import com.example.ui.theme.ThemeManager
+import com.example.ui.theme.stitchSwitchColors
 
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.CloudSync
@@ -82,6 +85,12 @@ import androidx.compose.material.icons.filled.Upload
 import com.example.data.ai.GeminiAiClient
 import com.example.data.local.preferences.UserPreferencesManager
 import com.example.data.remote.drive.DriveRepository
+import com.example.util.findActivity
+import com.example.util.BiometricPromptManager
+import com.example.util.BiometricStatus
+import com.example.util.SettingsAuthSession
+import androidx.fragment.app.FragmentActivity
+import android.widget.Toast
 import com.example.data.repository.NoteRepositoryImpl
 import com.example.domain.repository.NoteRepository
 import com.example.ui.auth.AuthDialog
@@ -99,9 +108,45 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToTrash: () -> Unit = {},
     onNavigateToInterfaceScale: () -> Unit = {},
-    onNavigateToPerformanceAppearance: () -> Unit = {}
+    onNavigateToPerformanceAppearance: () -> Unit = {},
+    onNavigate: (String) -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = context.findActivity() as? FragmentActivity
+
+    LaunchedEffect(Unit) {
+        if (!SettingsAuthSession.isSettingsUnlocked) {
+            if (activity != null) {
+                val status = BiometricPromptManager.getBiometricStatus(context)
+                if (status == BiometricStatus.READY) {
+                    BiometricPromptManager.showBiometricPrompt(
+                        activity = activity,
+                        title = "Unlock Settings",
+                        subtitle = "Authenticate with fingerprint to access Settings",
+                        onSuccess = {
+                            SettingsAuthSession.unlock()
+                        },
+                        onError = { msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            onNavigateBack()
+                        }
+                    )
+                } else {
+                    Toast.makeText(context, "Biometric authentication must be configured on your device to access Settings.", Toast.LENGTH_LONG).show()
+                    onNavigateBack()
+                }
+            } else {
+                onNavigateBack()
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            SettingsAuthSession.invalidate()
+        }
+    }
+
     val interfaceScale by UserPreferencesManager.getInstance(context).interfaceScale.collectAsState()
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
@@ -179,6 +224,12 @@ fun SettingsScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = StitchBackground)
             )
+        },
+        bottomBar = {
+            com.example.ui.components.BottomNavigationBar(
+                currentRoute = com.example.ui.navigation.Screen.Settings.route,
+                onNavigate = onNavigate
+            )
         }
     ) { padding ->
         Column(
@@ -188,7 +239,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Appearance Section (Theme switch)
             Text(
@@ -250,10 +301,7 @@ fun SettingsScreen(
                     Switch(
                         checked = ThemeManager.isDarkTheme,
                         onCheckedChange = { ThemeManager.setDarkTheme(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = StitchCyan,
-                            checkedTrackColor = StitchPurple
-                        ),
+                        colors = stitchSwitchColors(),
                         modifier = Modifier.testTag("dark_mode_switch")
                     )
                 }
@@ -703,10 +751,7 @@ fun SettingsScreen(
                         Switch(
                             checked = isLiveSttFallbackEnabled,
                             onCheckedChange = { isLiveSttFallbackEnabled = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = StitchCyan,
-                                checkedTrackColor = StitchPurple
-                            )
+                            colors = stitchSwitchColors()
                         )
                     }
 

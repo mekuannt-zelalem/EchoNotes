@@ -32,7 +32,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,11 +61,55 @@ import com.example.ui.theme.StitchSurface
 import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.stitchSwitchColors
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import com.example.util.findActivity
+import com.example.util.BiometricPromptManager
+import com.example.util.BiometricStatus
+import com.example.util.SettingsAuthSession
+import androidx.fragment.app.FragmentActivity
+import android.widget.Toast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PerformanceAppearanceScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
+    val activity = context.findActivity() as? FragmentActivity
+
+    LaunchedEffect(Unit) {
+        if (!SettingsAuthSession.isSettingsUnlocked) {
+            if (activity != null) {
+                val status = BiometricPromptManager.getBiometricStatus(context)
+                if (status == BiometricStatus.READY) {
+                    BiometricPromptManager.showBiometricPrompt(
+                        activity = activity,
+                        title = "Unlock Settings",
+                        subtitle = "Authenticate with fingerprint to access Settings",
+                        onSuccess = {
+                            SettingsAuthSession.unlock()
+                        },
+                        onError = { msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            onNavigateBack()
+                        }
+                    )
+                } else {
+                    Toast.makeText(context, "Biometric authentication must be configured on your device to access Settings.", Toast.LENGTH_LONG).show()
+                    onNavigateBack()
+                }
+            } else {
+                onNavigateBack()
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            SettingsAuthSession.invalidate()
+        }
+    }
+
     val preferences = remember(context) { UserPreferencesManager.getInstance(context) }
     val batterySaverEnabled by preferences.batterySaverEnabled.collectAsState()
     val selectedAnimationMode by preferences.animationMode.collectAsState()
@@ -210,7 +253,7 @@ private fun BatterySaverCard(
             Switch(
                 checked = enabled,
                 onCheckedChange = onEnabledChange,
-                colors = SwitchDefaults.colors(checkedTrackColor = StitchPurple),
+                colors = stitchSwitchColors(),
                 modifier = Modifier
                     .semantics { contentDescription = "Battery Saver Mode" }
                     .testTag("battery_saver_switch")

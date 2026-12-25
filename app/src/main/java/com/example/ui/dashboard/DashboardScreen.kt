@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
@@ -69,12 +71,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,6 +103,9 @@ import com.example.ui.theme.StitchCyanContainer
 import com.example.ui.theme.StitchCyanText
 import com.example.ui.theme.StitchGreen
 import com.example.ui.theme.StitchGreenContainer
+import com.example.ui.theme.WavelogsAccentOrange
+import com.example.ui.theme.WavelogsDarkPrimary
+import com.example.ui.theme.WavelogsSecondaryText
 import com.example.ui.theme.StitchPurple
 import com.example.ui.theme.StitchPurpleContainer
 import com.example.ui.theme.StitchPurpleGradientEnd
@@ -206,7 +215,7 @@ fun DashboardScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
-            // Header matching screen 5.png
+            // Header matching reference screenshot
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -215,20 +224,20 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Sparkle Avatar
+                    // Logo Icon matching screenshot
                     Box(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
-                                    colors = listOf(StitchPurple, StitchPurpleGradientEnd)
+                                    colors = listOf(Color(0xFFFF7A00), Color(0xFFFF5252))
                                 )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AutoAwesome,
+                            imageVector = Icons.Default.Mic,
                             contentDescription = "EchoNotes",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
@@ -237,82 +246,72 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    // Title: Echo (White) Notes (Cyan)
                     Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = StitchTextPrimary)) {
-                                append("Echo")
-                            }
-                            withStyle(SpanStyle(color = StitchCyan)) {
-                                append("Notes")
-                            }
-                        },
+                        text = "EchoNotes",
                         fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = StitchTextPrimary
                     )
+                }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    // "AI" Badge Pill
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Synced pill badge
                     Surface(
-                        shape = CircleShape,
-                        color = StitchPurpleContainer,
-                        modifier = Modifier.size(24.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        color = StitchSurface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF5252))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "AI",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = StitchPurpleText
+                                text = "Synced",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StitchTextPrimary
                             )
                         }
                     }
-                }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
-                        onClick = { showAuthDialog = true },
-                        modifier = Modifier.testTag("auth_account_button")
+                        onClick = { /* Search */ },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, CircleShape)
+                            .testTag("dashboard_search_icon")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = "Cloud Account & Sync",
-                            tint = if (currentUser != null) StitchGreen else StitchCyan,
-                            modifier = Modifier.size(22.dp)
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
+
                     IconButton(
-                        onClick = { showApiKeyDialog = true },
-                        modifier = Modifier.testTag("dashboard_api_key_button")
+                        onClick = onNavigateToRecord,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurface)
+                            .border(1.dp, StitchCardOutline, CircleShape)
+                            .testTag("dashboard_add_icon")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Key,
-                            contentDescription = "Gemini API Key Settings",
-                            tint = StitchCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { ThemeManager.toggleTheme() },
-                        modifier = Modifier.testTag("theme_toggle_button")
-                    ) {
-                        Icon(
-                            imageVector = if (ThemeManager.isDarkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = if (ThemeManager.isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode",
-                            tint = if (ThemeManager.isDarkTheme) StitchPurpleText else StitchPurple,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onNavigateToSettings,
-                        modifier = Modifier.testTag("settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Settings",
-                            tint = StitchTextSecondary,
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add Note",
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -542,7 +541,7 @@ fun DashboardScreen(
                 singleLine = true
             )
 
-            // Category Filter Pills (matching screen 5.png)
+            // Category Filter Pills (matching home notes feed design)
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -551,7 +550,7 @@ fun DashboardScreen(
             ) {
                 items(viewModel.categories) { category ->
                     val isSelected = uiState.selectedCategory == category
-                    val labelText = if (category == "All") "All ${uiState.notes.size}" else category
+                    val labelText = category
 
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -734,88 +733,79 @@ private fun CloudSyncStatusBanner(
     onRetry: () -> Unit
 ) {
     val signedIn = status.isSignedIn
-    val hasFailures = status.failedUploads > 0
+    val hasFailures = status.failedUploads > 0 || status.lastError != null
     val busy = status.isSyncing || status.pendingUploads > 0 || status.pendingDeletions > 0
+
+    var successNotificationVisible by remember { mutableStateOf(false) }
+    var lastHandledSyncedAt by remember { mutableLongStateOf(status.lastSyncedAt) }
+    var wasBusy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(busy, hasFailures, status.lastSyncedAt) {
+        if (wasBusy && !busy && !hasFailures && status.lastSyncedAt > 0L && status.lastSyncedAt != lastHandledSyncedAt) {
+            lastHandledSyncedAt = status.lastSyncedAt
+            successNotificationVisible = true
+            delay(5000L)
+            successNotificationVisible = false
+        }
+        wasBusy = busy
+    }
+
+    val shouldShowBanner = when {
+        !signedIn || !isOnline -> false
+        hasFailures -> true
+        busy -> true
+        successNotificationVisible -> true
+        else -> false
+    }
+
+    if (!shouldShowBanner) return
 
     val title: String
     val subtitle: String
     val icon: androidx.compose.ui.graphics.vector.ImageVector
-    val tint: Color
-    val container: Color
 
     when {
-        !signedIn -> {
-            icon = Icons.Default.CloudOff
-            tint = StitchTextSecondary
-            container = StitchSurface
-            title = "Cloud sync is off"
-            subtitle = if (!status.isFirebaseConfigured) {
-                "Firebase is not configured in this build"
-            } else {
-                "Sign in to see your notes on every device"
-            }
-        }
-
-        !isOnline -> {
-            icon = Icons.Default.CloudOff
-            tint = StitchTextMuted
-            container = StitchSurface
-            title = "Offline"
-            subtitle = "Recordings are saved locally and upload when you reconnect"
-        }
-
         hasFailures -> {
             icon = Icons.Default.CloudOff
-            tint = StitchRed
-            container = StitchRedContainer
-            title = "${status.failedUploads} upload${if (status.failedUploads == 1) "" else "s"} failed"
+            title = if (status.failedUploads > 0) {
+                "${status.failedUploads} upload${if (status.failedUploads == 1) "" else "s"} failed"
+            } else {
+                "Cloud sync issue"
+            }
             subtitle = status.lastError ?: "Tap retry to upload again"
         }
-
-        status.lastError != null -> {
-            icon = Icons.Default.CloudOff
-            tint = StitchRed
-            container = StitchRedContainer
-            title = "Cloud sync issue"
-            subtitle = status.lastError ?: "Check your connection and try again"
-        }
-
         busy -> {
             icon = Icons.Default.CloudUpload
-            tint = StitchCyan
-            container = StitchCyanContainer
             title = if (status.isSyncing) "Syncing your notes…" else "Waiting to sync"
             subtitle = buildString {
                 append("${status.pendingUploads} pending")
                 if (status.pendingDeletions > 0) append(" • ${status.pendingDeletions} to delete")
             }
         }
-
         else -> {
             icon = Icons.Default.CloudDone
-            tint = StitchGreen
-            container = StitchGreenContainer
             title = "All notes synced"
             subtitle = status.email.ifBlank { "Cloud backup is up to date" }
         }
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = container,
-        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEEEEEE)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
             .testTag("cloud_sync_banner")
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (busy && isOnline && signedIn && !hasFailures) {
                 androidx.compose.material3.CircularProgressIndicator(
-                    color = tint,
+                    color = WavelogsAccentOrange,
                     strokeWidth = 2.dp,
                     modifier = Modifier.size(18.dp)
                 )
@@ -823,44 +813,36 @@ private fun CloudSyncStatusBanner(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = tint,
+                    tint = WavelogsAccentOrange,
                     modifier = Modifier.size(18.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = tint
+                    color = WavelogsDarkPrimary
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = StitchTextSecondary,
+                    color = WavelogsSecondaryText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            when {
-                !signedIn -> TextButton(onClick = onSignIn) {
-                    Text("Sign in", color = StitchCyan, fontSize = 12.sp)
+            if (hasFailures) {
+                TextButton(onClick = onRetry) {
+                    Text("Retry", color = WavelogsAccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
-
-                hasFailures -> TextButton(onClick = onRetry) {
-                    Text("Retry", color = StitchRed, fontSize = 12.sp)
-                }
-
-                status.lastError != null -> TextButton(onClick = onSyncNow) {
-                    Text("Retry", color = StitchRed, fontSize = 12.sp)
-                }
-
-                !status.isSyncing && isOnline -> TextButton(onClick = onSyncNow) {
-                    Text("Sync", color = StitchCyan, fontSize = 12.sp)
+            } else if (busy && !status.isSyncing && isOnline) {
+                TextButton(onClick = onSyncNow) {
+                    Text("Sync", color = WavelogsAccentOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -875,8 +857,10 @@ fun StitchNoteCard(
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • hh:mm a", Locale.getDefault()) }
+    val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
     val formattedDate = remember(note.timestamp) { dateFormat.format(Date(note.timestamp)) }
+    val wordCount = remember(note.transcript) { if (note.transcript.isNotBlank()) note.transcript.split("\\s+".toRegex()).size else 0 }
+    val isSynced = note.syncState.contains("SYNC", ignoreCase = true)
 
     Card(
         modifier = Modifier
@@ -892,7 +876,6 @@ fun StitchNoteCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header Row: Title, Live indicator, Trash, More menu
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -902,249 +885,149 @@ fun StitchNoteCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = if (note.isLocked) "Protected note" else note.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        ),
-                        color = StitchTextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (note.isLocked) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Protected note",
-                            tint = StitchCyan,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    // Cloud Sync status badge
-                    val syncIcon = when (note.syncState) {
-                        "SYNCED" -> Icons.Default.CloudDone
-                        "PENDING_UPLOAD", "SYNCING" -> Icons.Default.CloudUpload
-                        "PENDING_DELETE" -> Icons.Default.Delete
-                        else -> Icons.Default.CloudOff
-                    }
-                    val syncTint = when (note.syncState) {
-                        "SYNCED" -> StitchGreen
-                        "FAILED" -> StitchRed
-                        "PENDING_DELETE" -> StitchTextMuted
-                        "PENDING_UPLOAD", "SYNCING" -> StitchCyan
-                        else -> StitchTextMuted
-                    }
-                    if (note.syncState == "SYNCING") {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            color = StitchCyan,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = syncIcon,
-                            contentDescription = "Cloud Sync Status: ${note.syncState}" +
-                                if (note.audioUploadStatus.isNotBlank()) ", audio ${note.audioUploadStatus}" else "",
-                            tint = syncTint,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    // Green live pulse dot
+                    // Left Audio Icon Badge
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(StitchGreen)
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onToggleFavorite,
-                        modifier = Modifier.size(32.dp)
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(WavelogsAccentOrange.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (note.isFavorite) {
-                                Icons.Default.Favorite
-                            } else {
-                                Icons.Outlined.FavoriteBorder
-                            },
-                            contentDescription = if (note.isFavorite) {
-                                "Remove from Favorites"
-                            } else {
-                                "Add to Favorites"
-                            },
-                            tint = if (note.isFavorite) StitchRed else StitchTextMuted,
-                            modifier = Modifier.size(17.dp)
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = null,
+                            tint = WavelogsAccentOrange,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onToggleLock,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (note.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                            contentDescription = if (note.isLocked) "Unlock note" else "Protect note",
-                            tint = if (note.isLocked) StitchCyan else StitchTextMuted,
-                            modifier = Modifier.size(16.dp)
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (note.isLocked) "Protected note" else note.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            ),
+                            color = StitchTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = formattedDate,
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                            Text(
+                                text = "•",
+                                fontSize = 12.sp,
+                                color = StitchTextMuted
+                            )
+                            Text(
+                                text = "$wordCount words",
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
                     }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                }
+
+                // Top Right Play Button
+                Surface(
+                    shape = CircleShape,
+                    color = StitchSurfaceVariant,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable(onClick = onClick)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Delete",
-                            tint = StitchTextMuted,
-                            modifier = Modifier.size(17.dp)
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Timestamp and Duration Row with Play icon
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = formattedDate,
-                    fontSize = 12.sp,
-                    color = StitchTextMuted
-                )
-                Text(
-                    text = " • ",
-                    fontSize = 12.sp,
-                    color = StitchTextMuted
-                )
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = null,
-                    tint = StitchPurpleText,
-                    modifier = Modifier.size(13.dp)
-                )
-                Spacer(modifier = Modifier.width(2.dp))
-                Text(
-                    text = note.formattedDuration,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = StitchPurpleText
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Body Snippet Text
-            val snippet = if (note.isLocked) {
-                "Unlock this note to view its contents."
-            } else {
-                when {
-                    note.summary.isNotBlank() -> note.summary
-                    note.transcript.isNotBlank() -> note.transcript
-                    else -> "Audio saved; transcript is processing or unavailable."
-                }
-            }
-            Text(
-                text = snippet,
-                style = MaterialTheme.typography.bodyMedium,
-                color = StitchTextSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Bottom Badges Row (matching screen 5.png)
+            // Bottom Row: Duration Badge, Category Pill, Sync Status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Action Items Badge
-                    if (!note.isLocked && note.actionItems.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = StitchSurfaceVariant,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = StitchCyan,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "${note.actionItems.size} Action items",
-                                    fontSize = 11.sp,
-                                    color = StitchTextSecondary,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    // AI Summarized or Transcribed Pill
+                    // Duration Badge
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = StitchPurpleContainer,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchPurple.copy(alpha = 0.4f))
+                        shape = RoundedCornerShape(10.dp),
+                        color = StitchSurfaceVariant
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AutoAwesome,
+                                imageVector = Icons.Default.Mic,
                                 contentDescription = null,
-                                tint = StitchPurpleText,
-                                modifier = Modifier.size(11.dp)
+                                tint = StitchTextSecondary,
+                                modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = when {
-                                    note.isLocked -> "Protected"
-                                    note.summary.isNotBlank() -> "AI Summarized"
-                                    note.transcript.isNotBlank() -> "Transcribed"
-                                    note.audioUploadStatus == "LOCAL_ONLY" -> "Audio local only"
-                                    else -> "Audio Saved"
-                                },
+                                text = note.formattedDuration.ifBlank { "00:00" },
                                 fontSize = 11.sp,
-                                color = StitchPurpleText,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.SemiBold,
+                                color = StitchTextPrimary
                             )
                         }
                     }
-                }
 
-                // Mini soundwave icon on right
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    val heights = listOf(8.dp, 14.dp, 18.dp, 10.dp)
-                    heights.forEach { h ->
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .height(h)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(StitchPurpleText)
+                    // Category Pill
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFF5252).copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = note.category.ifBlank { "Meetings" },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFFF5252)
                         )
                     }
+                }
+
+                // Sync Status / Processing
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (isSynced) StitchGreen else WavelogsAccentOrange)
+                    )
+                    Text(
+                        text = if (isSynced) "Synced" else "Processing",
+                        fontSize = 11.sp,
+                        color = StitchTextSecondary,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }

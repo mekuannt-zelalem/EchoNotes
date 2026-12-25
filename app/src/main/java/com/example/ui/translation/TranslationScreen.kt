@@ -1,5 +1,9 @@
 package com.example.ui.translation
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,12 +14,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.ai.GeminiAiClient
 import com.example.ui.components.BottomNavigationBar
 import com.example.ui.components.LanguageSelector
 import com.example.ui.components.ModernTopBar
 import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun TranslationScreen(
@@ -25,11 +32,35 @@ fun TranslationScreen(
     var sourceLanguage by remember { mutableStateOf("English") }
     var targetLanguage by remember { mutableStateOf("Amharic") }
     var sourceText by remember { mutableStateOf("Welcome to EchoNotes AI meeting intelligence. Today we discussed project milestones, database architecture, and multilingual audio translation.") }
-    
-    val translatedText = when (targetLanguage) {
-        "Amharic" -> "እንኳን ወደ EchoNotes AI ስብሰባ መረጃ በደህና መጡ። ዛሬ ስለ ፕሮጀክት ዋና ማቀጃዎች፣ የዳታቤዝ አወቃቀር እና ባለብዙ ቋንቋ ድምፅ ትርጉም ተወያይተናል።"
-        "Afaan Oromo" -> "Baga gara EchoNotes AI meeting intelligence nagaan dhuftan. Har'a wa'ee milkaa'ina pirojektii, caasaa daataabeesii, fi hiikkaa sagalee afaan hedduu irratti mari'anne."
-        else -> sourceText
+    var translatedText by remember { mutableStateOf("") }
+    var translationError by remember { mutableStateOf<String?>(null) }
+    var isTranslating by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val aiClient = remember { GeminiAiClient(context) }
+
+    fun translate() {
+        val targetCode = when (targetLanguage) {
+            "Amharic" -> "am"
+            "Afaan Oromo" -> "om"
+            "English" -> "en"
+            else -> null
+        }
+        if (targetCode == null) {
+            translationError = "EchoNotes currently supports translation to English, Amharic, or Afaan Oromo."
+            return
+        }
+        isTranslating = true
+        translationError = null
+        scope.launch {
+            try {
+                translatedText = aiClient.translateText(sourceText, targetCode)
+            } catch (e: Exception) {
+                translationError = e.message ?: "Translation failed."
+            } finally {
+                isTranslating = false
+            }
+        }
     }
 
     Scaffold(
@@ -80,10 +111,17 @@ fun TranslationScreen(
                             color = StitchPurpleText
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = sourceText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = StitchTextPrimary
+                        OutlinedTextField(
+                            value = sourceText,
+                            onValueChange = { sourceText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = StitchTextPrimary,
+                                unfocusedTextColor = StitchTextPrimary,
+                                focusedBorderColor = StitchPurple,
+                                unfocusedBorderColor = StitchTextMuted
+                            )
                         )
                     }
                 }
@@ -143,7 +181,19 @@ fun TranslationScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = StitchCyanText
                             )
-                            IconButton(onClick = {}) {
+                            IconButton(
+                                onClick = {
+                                    if (translatedText.isNotBlank()) {
+                                        val clipboard =
+                                            context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(
+                                            ClipData.newPlainText("Translated text", translatedText)
+                                        )
+                                        Toast.makeText(context, "Translation copied", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                enabled = translatedText.isNotBlank()
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
                                     contentDescription = "Copy",
@@ -152,12 +202,47 @@ fun TranslationScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = translatedText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = StitchTextPrimary
-                        )
+                        if (translationError != null) {
+                            Text(
+                                text = translationError.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = StitchRed
+                            )
+                        } else if (isTranslating) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = StitchCyan,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Translating...", color = StitchTextSecondary)
+                            }
+                        } else {
+                            Text(
+                                text = translatedText.ifEmpty { "Tap Translate to generate the output." },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = StitchTextPrimary
+                            )
+                        }
                     }
+                }
+            }
+
+            item {
+                Button(
+                    onClick = ::translate,
+                    enabled = sourceText.isNotBlank() && !isTranslating,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
+                ) {
+                    Icon(Icons.Default.Translate, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (isTranslating) "Translating" else "Translate")
                 }
             }
         }

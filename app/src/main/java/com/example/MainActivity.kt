@@ -147,6 +147,11 @@ class MainActivity : FragmentActivity() {
             DriveRepository.getInstance(applicationContext).onAuthResult(resultCode)
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        com.example.util.SettingsAuthSession.invalidate()
+    }
 }
 
 @Composable
@@ -381,7 +386,8 @@ fun EchoNotesApp(
                 },
                 onNavigateToPerformanceAppearance = {
                     navController.navigate(Screen.PerformanceAppearance.route)
-                }
+                },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
