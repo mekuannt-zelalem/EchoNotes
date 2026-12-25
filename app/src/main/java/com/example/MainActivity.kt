@@ -147,6 +147,11 @@ class MainActivity : FragmentActivity() {
             DriveRepository.getInstance(applicationContext).onAuthResult(resultCode)
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        com.example.util.SettingsAuthSession.invalidate()
+    }
 }
 
 @Composable

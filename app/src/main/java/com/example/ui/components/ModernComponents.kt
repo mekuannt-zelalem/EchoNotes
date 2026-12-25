@@ -24,6 +24,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.navigation.Screen
 import com.example.ui.theme.*
+import androidx.compose.ui.platform.LocalContext
+import com.example.util.findActivity
+import androidx.fragment.app.FragmentActivity
+import com.example.util.BiometricPromptManager
+import com.example.util.BiometricStatus
+import com.example.util.SettingsAuthSession
+import android.widget.Toast
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +97,9 @@ fun BottomNavigationBar(
     val unselectedColor = if (isDark) Color(0xFFBDBDBD) else Color(0xFF555555)
     val indicatorColor = if (isDark) Color(0xFF252525) else Color.Transparent
 
+    val context = LocalContext.current
+    val activity = context.findActivity() as? FragmentActivity
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -129,7 +139,29 @@ fun BottomNavigationBar(
                     selected = selected,
                     onClick = {
                         if (currentRoute != route) {
-                            onNavigate(route)
+                            if (route == Screen.Settings.route) {
+                                if (activity != null) {
+                                    val status = BiometricPromptManager.getBiometricStatus(context)
+                                    if (status == BiometricStatus.READY) {
+                                        BiometricPromptManager.showBiometricPrompt(
+                                            activity = activity,
+                                            title = "Unlock Settings",
+                                            subtitle = "Authenticate with fingerprint to access Settings",
+                                            onSuccess = {
+                                                SettingsAuthSession.unlock()
+                                                onNavigate(route)
+                                            },
+                                            onError = { msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        )
+                                    } else {
+                                        Toast.makeText(context, "Biometric authentication must be configured on your device to access Settings.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            } else {
+                                onNavigate(route)
+                            }
                         }
                     },
                     colors = NavigationBarItemDefaults.colors(
