@@ -49,6 +49,7 @@ import com.example.ui.recorder.RecorderViewModel
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.InterfaceScaleScreen
 import com.example.ui.settings.PerformanceAppearanceScreen
+import com.example.ui.settings.OfflineVoiceModelsScreen
 import com.example.ui.splash.SplashScreen
 import com.example.ui.theme.EchoNotesTheme
 import com.example.ui.theme.LocalPerformanceAppearance
@@ -307,7 +308,8 @@ fun EchoNotesApp(
                     navController.navigate(Screen.NoteDetail.createRoute(noteId)) {
                         popUpTo(Screen.Recorder.route) { inclusive = true }
                     }
-                }
+                },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
@@ -352,7 +354,8 @@ fun EchoNotesApp(
             }
             ChatWithNoteScreen(
                 viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
@@ -400,6 +403,14 @@ fun EchoNotesApp(
         composable(Screen.PerformanceAppearance.route) {
             PerformanceAppearanceScreen(
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.OfflineVoiceModels.route) {
+            OfflineVoiceModelsScreen(
+                currentRoute = Screen.OfflineVoiceModels.route,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 

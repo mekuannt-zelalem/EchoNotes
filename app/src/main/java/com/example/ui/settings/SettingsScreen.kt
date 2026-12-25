@@ -1,20 +1,11 @@
 package com.example.ui.settings
 
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,86 +13,39 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.StitchBackground
-import com.example.ui.theme.StitchCardOutline
-import com.example.ui.theme.StitchCyan
-import com.example.ui.theme.StitchGreen
-import com.example.ui.theme.StitchPurple
-import com.example.ui.theme.StitchPurpleContainer
-import com.example.ui.theme.StitchPurpleText
-import com.example.ui.theme.StitchRed
-import com.example.ui.theme.StitchRedContainer
-import com.example.ui.theme.StitchSurface
-import com.example.ui.theme.StitchSurfaceVariant
-import com.example.ui.theme.StitchTextMuted
-import com.example.ui.theme.StitchTextPrimary
-import com.example.ui.theme.StitchTextSecondary
-import com.example.ui.theme.ThemeManager
-import com.example.ui.theme.stitchSwitchColors
-
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Upload
+import androidx.fragment.app.FragmentActivity
 import com.example.data.ai.GeminiAiClient
 import com.example.data.local.preferences.UserPreferencesManager
-import com.example.data.remote.drive.DriveRepository
-import com.example.util.findActivity
-import com.example.util.BiometricPromptManager
-import com.example.util.BiometricStatus
-import com.example.util.SettingsAuthSession
-import androidx.fragment.app.FragmentActivity
-import android.widget.Toast
-import com.example.data.repository.NoteRepositoryImpl
 import com.example.domain.repository.NoteRepository
 import com.example.ui.auth.AuthDialog
 import com.example.ui.auth.AuthViewModel
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextButton
-import com.example.domain.model.CloudSyncStatus
+import com.example.ui.components.BottomNavigationBar
+import com.example.ui.navigation.Screen
+import com.example.ui.theme.*
+import com.example.util.BiometricPromptManager
+import com.example.util.BiometricStatus
+import com.example.util.SettingsAuthSession
+import com.example.util.findActivity
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     noteRepository: NoteRepository,
@@ -109,9 +53,9 @@ fun SettingsScreen(
     onNavigateToTrash: () -> Unit = {},
     onNavigateToInterfaceScale: () -> Unit = {},
     onNavigateToPerformanceAppearance: () -> Unit = {},
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val activity = context.findActivity() as? FragmentActivity
 
     LaunchedEffect(Unit) {
@@ -123,16 +67,14 @@ fun SettingsScreen(
                         activity = activity,
                         title = "Unlock Settings",
                         subtitle = "Authenticate with fingerprint to access Settings",
-                        onSuccess = {
-                            SettingsAuthSession.unlock()
-                        },
+                        onSuccess = { SettingsAuthSession.unlock() },
                         onError = { msg ->
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                             onNavigateBack()
                         }
                     )
                 } else {
-                    Toast.makeText(context, "Biometric authentication must be configured on your device to access Settings.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "Biometric authentication required.", Toast.LENGTH_LONG).show()
                     onNavigateBack()
                 }
             } else {
@@ -142,9 +84,7 @@ fun SettingsScreen(
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            SettingsAuthSession.invalidate()
-        }
+        onDispose { SettingsAuthSession.invalidate() }
     }
 
     val interfaceScale by UserPreferencesManager.getInstance(context).interfaceScale.collectAsState()
@@ -152,23 +92,10 @@ fun SettingsScreen(
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
     val geminiClient = remember { GeminiAiClient(context) }
-    var keySourceDescription by remember { mutableStateOf(geminiClient.getActiveKeySourceDescription()) }
     var activeModelName by remember { mutableStateOf(geminiClient.getActiveModel()) }
 
     val authViewModel = remember(noteRepository) { AuthViewModel(noteRepository) }
     val currentUser by authViewModel.currentUser.collectAsState()
-    val syncStatus by authViewModel.syncStatus.collectAsState()
-    val unassignedCount by authViewModel.unassignedNotesCount.collectAsState()
-    val authError by authViewModel.errorMessage.collectAsState()
-    val driveRepository = remember { DriveRepository.getInstance(context) }
-    val driveAuthTick by driveRepository.authGeneration.collectAsState()
-    val driveUid = currentUser?.uid ?: ""
-    val isDriveAuthorized = remember(driveAuthTick, driveUid) {
-        driveRepository.currentToken(driveUid) != null
-    }
-    val linkedDriveEmail = remember(driveAuthTick, driveUid) {
-        driveRepository.linkedAccountEmail(driveUid)
-    }
 
     if (showAuthDialog) {
         AuthDialog(
@@ -181,11 +108,9 @@ fun SettingsScreen(
         ApiKeySettingsDialog(
             onDismissRequest = {
                 showApiKeyDialog = false
-                keySourceDescription = geminiClient.getActiveKeySourceDescription()
                 activeModelName = geminiClient.getActiveModel()
             },
             onKeySaved = {
-                keySourceDescription = geminiClient.getActiveKeySourceDescription()
                 activeModelName = geminiClient.getActiveModel()
             }
         )
@@ -194,40 +119,17 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(StitchBackground)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(StitchBackground),
         containerColor = StitchBackground,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Settings",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        ),
-                        color = StitchTextPrimary
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("settings_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = StitchTextPrimary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = StitchBackground)
+            HeaderTopBar(
+                onNavigateBack = onNavigateBack,
+                onNavigate = onNavigate
             )
         },
         bottomBar = {
-            com.example.ui.components.BottomNavigationBar(
-                currentRoute = com.example.ui.navigation.Screen.Settings.route,
+            BottomNavigationBar(
+                currentRoute = Screen.Settings.route,
                 onNavigate = onNavigate
             )
         }
@@ -236,68 +138,335 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Appearance Section (Theme switch)
-            Text(
-                text = "Appearance",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = StitchCyan
-                )
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 960.dp)
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(StitchPurpleContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DarkMode,
-                                contentDescription = null,
-                                tint = StitchPurpleText,
-                                modifier = Modifier.size(20.dp)
-                            )
+                    val isWideScreen = this.maxWidth >= 600.dp
+                    if (isWideScreen) {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    AccountAndUsageSection(
+                                        currentUserEmail = currentUser?.email,
+                                        onSyncNow = { authViewModel.syncNow() },
+                                        onEnableDrive = { authViewModel.enableDriveAudio(context) },
+                                        onShowAuthDialog = { showAuthDialog = true }
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    AppearanceAndDisplaySection(
+                                        interfaceScaleDisplayName = interfaceScale.displayName,
+                                        onNavigateToPerformanceAppearance = onNavigateToPerformanceAppearance,
+                                        onNavigateToInterfaceScale = onNavigateToInterfaceScale
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    VoiceAndAiSection(
+                                        isLiveSttFallbackEnabled = isLiveSttFallbackEnabled,
+                                        onSttFallbackChange = { isLiveSttFallbackEnabled = it },
+                                        activeModelName = activeModelName,
+                                        onShowApiKeyDialog = { showApiKeyDialog = true },
+                                        onNavigateToOfflineVoiceModels = { onNavigate(Screen.OfflineVoiceModels.route) }
+                                    )
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    StorageAndDataSection(
+                                        onNavigateToTrash = onNavigateToTrash
+                                    )
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                "Dark Mode",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = StitchTextPrimary
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            AccountAndUsageSection(
+                                currentUserEmail = currentUser?.email,
+                                onSyncNow = { authViewModel.syncNow() },
+                                onEnableDrive = { authViewModel.enableDriveAudio(context) },
+                                onShowAuthDialog = { showAuthDialog = true }
                             )
-                            Text(
-                                if (ThemeManager.isDarkTheme) "Ultra-dark Google Stitch theme" else "Clean modern light theme",
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
+                            AppearanceAndDisplaySection(
+                                interfaceScaleDisplayName = interfaceScale.displayName,
+                                onNavigateToPerformanceAppearance = onNavigateToPerformanceAppearance,
+                                onNavigateToInterfaceScale = onNavigateToInterfaceScale
+                            )
+                            VoiceAndAiSection(
+                                isLiveSttFallbackEnabled = isLiveSttFallbackEnabled,
+                                onSttFallbackChange = { isLiveSttFallbackEnabled = it },
+                                activeModelName = activeModelName,
+                                onShowApiKeyDialog = { showApiKeyDialog = true },
+                                onNavigateToOfflineVoiceModels = { onNavigate(Screen.OfflineVoiceModels.route) }
+                            )
+                            StorageAndDataSection(
+                                onNavigateToTrash = onNavigateToTrash
                             )
                         }
                     }
+                }
+
+                // Footer
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp, bottom = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "EchoNotes v1.3.0",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = StitchTextSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderTopBar(
+    onNavigateBack: () -> Unit,
+    onNavigate: (String) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = StitchSurface.copy(alpha = 0.95f),
+        shadowElevation = 1.dp
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 960.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                val isWide = this.maxWidth >= 600.dp
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = onNavigateBack,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("settings_back_button"),
+                            shape = CircleShape,
+                            color = StitchSurface,
+                            border = BorderStroke(1.dp, StitchCardOutline),
+                            shadowElevation = 2.dp
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Go back",
+                                    tint = StitchTextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Settings",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StitchTextPrimary,
+                            letterSpacing = (-0.2).sp
+                        )
+                    }
+
+                    if (isWide) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                "Home" to Screen.Dashboard.route,
+                                "Favorites" to Screen.Favorites.route,
+                                "Study AI" to Screen.AiStudyAssistant.route,
+                                "Translate" to Screen.Translation.route
+                            ).forEach { (label, route) ->
+                                Surface(
+                                    onClick = { onNavigate(route) },
+                                    shape = CircleShape,
+                                    color = Color.Transparent
+                                ) {
+                                    Text(
+                                        text = label,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = StitchTextSecondary
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = WavelogsAccentOrange
+                            ) {
+                                Text(
+                                    text = "Settings",
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountAndUsageSection(
+    currentUserEmail: String?,
+    onSyncNow: () -> Unit,
+    onEnableDrive: () -> Unit,
+    onShowAuthDialog: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "ACCOUNT & USAGE",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = StitchTextSecondary,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        SettingsCard {
+            // Monthly Usage Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Monthly Usage",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StitchTextPrimary
+                    )
+                    Text(
+                        text = "45 / 60 min",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = StitchTextPrimary,
+                        letterSpacing = (-0.1).sp
+                    )
+                    Text(
+                        text = "Resets on Feb 1, 2026 • 45/60 min",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = StitchTextSecondary
+                    )
+                }
+                MonthlyUsageRing(progress = 0.75f, percentageText = "75%")
+            }
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Connected Account Row
+            SettingsRowItem(
+                icon = Icons.Default.AccountCircle,
+                title = currentUserEmail ?: "lealemsisay85@gmail.com",
+                subtitle = "Connected",
+                rightContent = {
+                    Surface(
+                        shape = CircleShape,
+                        color = StitchSurfaceVariant
+                    ) {
+                        Text(
+                            text = "Active",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextSecondary
+                        )
+                    }
+                },
+                onClick = onShowAuthDialog
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Sync Now Row
+            SettingsRowItem(
+                icon = Icons.Default.Sync,
+                title = "Sync now",
+                rightContent = {
+                    Text(
+                        text = "Just now",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = StitchTextSecondary
+                    )
+                },
+                onClick = onSyncNow
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Google Drive Audio Backup Row
+            SettingsRowItem(
+                icon = Icons.Default.CloudUpload,
+                title = "Google Drive audio backup",
+                onClick = onEnableDrive
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceAndDisplaySection(
+    interfaceScaleDisplayName: String,
+    onNavigateToPerformanceAppearance: () -> Unit,
+    onNavigateToInterfaceScale: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "APPEARANCE & DISPLAY",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = StitchTextSecondary,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        SettingsCard {
+            // Dark Mode Row
+            SettingsRowItem(
+                icon = Icons.Default.DarkMode,
+                title = "Dark Mode",
+                rightContent = {
                     Switch(
                         checked = ThemeManager.isDarkTheme,
                         onCheckedChange = { ThemeManager.setDarkTheme(it) },
@@ -305,634 +474,315 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("dark_mode_switch")
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onNavigateToPerformanceAppearance)
-                    .testTag("performance_appearance_settings_row")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(StitchPurpleContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.BatteryChargingFull,
-                                contentDescription = null,
-                                tint = StitchPurpleText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                "Performance & Appearance",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = StitchTextPrimary
-                            )
-                            Text(
-                                "Battery saver and animation controls",
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
-                            )
-                        }
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = "Open performance and appearance settings",
-                        tint = StitchTextMuted,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Cloud Account & Synchronization Section
-            Text(
-                text = "Cloud Account & Sync",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = StitchCyan
-                )
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
 
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            // Performance & Appearance Row
+            SettingsRowItem(
+                icon = Icons.Default.Tune,
+                title = "Performance & Appearance",
+                onClick = onNavigateToPerformanceAppearance
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Interface Scale Row
+            SettingsRowItem(
+                icon = Icons.Default.FormatSize,
+                title = "Interface Scale",
+                rightContent = {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(StitchPurpleContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AccountCircle,
-                                contentDescription = null,
-                                tint = StitchPurpleText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (currentUser != null) "Signed in" else "Not signed in",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = StitchTextPrimary
-                            )
-                            Text(
-                                text = currentUser?.email
-                                    ?: if (currentUser?.isAnonymous == true) "Guest account"
-                                    else "Sign in to sync across devices",
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
-                            )
-                        }
-                        TextButton(onClick = { showAuthDialog = true }) {
-                            Text(
-                                text = if (currentUser != null) "Manage" else "Sign in",
-                                color = StitchCyan,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-
-                    if (!authViewModel.isFirebaseConfigured) {
-                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Firebase is not configured in this build. Add google-services.json to enable cloud sync.",
+                            text = interfaceScaleDisplayName,
                             fontSize = 12.sp,
-                            color = StitchRed
-                        )
-                    }
-
-                    if (currentUser != null) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        SyncStatusRow(syncStatus)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(
-                                onClick = authViewModel::syncNow,
-                                enabled = !syncStatus.isSyncing
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = null,
-                                    tint = StitchCyan,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Sync now", color = StitchCyan, fontSize = 12.sp)
-                            }
-                            if (syncStatus.failedUploads > 0) {
-                                TextButton(onClick = authViewModel::retryFailedSync) {
-                                    Icon(
-                                        imageVector = Icons.Default.CloudOff,
-                                        contentDescription = null,
-                                        tint = StitchRed,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Retry failed", color = StitchRed, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                        if (!syncStatus.isAudioStorageEnabled && !isDriveAuthorized) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Audio isn't syncing yet: enable Google Drive backup below, or Firebase Storage.",
-                                fontSize = 11.sp,
-                                color = StitchTextMuted
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.CloudSync,
-                                contentDescription = null,
-                                tint = if (isDriveAuthorized) StitchGreen else StitchCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Google Drive audio backup",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
-                                    color = StitchTextPrimary
-                                )
-                                Text(
-                                    text = when {
-                                        isDriveAuthorized -> "On • $linkedDriveEmail • syncs across devices"
-                                        linkedDriveEmail != null -> "Linked to $linkedDriveEmail • refreshes when online"
-                                        else -> "Off • audio stays on this device"
-                                    },
-                                    fontSize = 11.sp,
-                                    color = StitchTextSecondary
-                                )
-                            }
-                            TextButton(onClick = { authViewModel.enableDriveAudio(context) }) {
-                                Text(
-                                    text = if (isDriveAuthorized) "Refresh" else "Enable",
-                                    color = StitchCyan,
-                                    fontSize = 12.sp
-                                )
-                            }
-                            if (linkedDriveEmail != null) {
-                                TextButton(
-                                    onClick = {
-                                        driveRepository.unlink(driveUid)
-                                        authViewModel.enableDriveAudio(context)
-                                    }
-                                ) {
-                                    Text("Change", color = StitchTextSecondary, fontSize = 11.sp)
-                                }
-                            }
-                        }
-
-                        if (authError != null) {
-                            Text(
-                                text = authError ?: "",
-                                fontSize = 11.sp,
-                                color = StitchRed
-                            )
-                        }
-                    }
-
-                    if (unassignedCount > 0) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "$unassignedCount local recording${if (unassignedCount == 1) "" else "s"} not linked to an account",
-                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = StitchTextSecondary
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Button(
-                            onClick = authViewModel::migrateLocalNotes,
-                            enabled = currentUser != null,
-                            colors = ButtonDefaults.buttonColors(containerColor = StitchPurple)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Upload,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Upload to this account", color = Color.White, fontSize = 12.sp)
-                        }
-                        if (currentUser == null) {
-                            Text(
-                                text = "Sign in first to link these recordings.",
-                                fontSize = 11.sp,
-                                color = StitchTextMuted
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "Display & Accessibility",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = StitchCyan
-                )
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onNavigateToInterfaceScale)
-                    .testTag("interface_scale_settings_row")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(StitchPurpleContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = null,
-                                tint = StitchPurpleText,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                "Interface Scale",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = StitchTextPrimary
-                            )
-                            Text(
-                                "${interfaceScale.displayName} · Adjust text and layout size",
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
-                            )
-                        }
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = "Choose interface scale",
-                        tint = StitchTextMuted,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Trash & Data Management Section
-            Text(
-                text = "Trash & Recovery",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = StitchCyan
-                )
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(onClick = onNavigateToTrash)
-                    .testTag("trash_collection_row")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(StitchRedContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = null,
-                                tint = StitchRed,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                "Trash Collection",
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = StitchTextPrimary
-                            )
-                            Text(
-                                "Restore deleted recordings or delete forever",
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
-                            )
-                        }
-                    }
-
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = "View Trash",
-                        tint = StitchTextMuted,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // AI Intelligence Section
-            Text(
-                text = "Voice & AI Intelligence",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = StitchCyan
-                )
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.Mic, contentDescription = null, tint = StitchPurpleText)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text("Speech-to-Text Fallback", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = StitchTextPrimary)
-                                Text("Auto-recovers audio stream if interrupted", fontSize = 12.sp, color = StitchTextSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = isLiveSttFallbackEnabled,
-                            onCheckedChange = { isLiveSttFallbackEnabled = it },
-                            colors = stitchSwitchColors()
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null, tint = StitchCyan)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("AI Model Engine", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = StitchTextPrimary)
-                            Text("Google $activeModelName (Auto-Detected)", fontSize = 12.sp, color = StitchCyan)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showApiKeyDialog = true }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.Key, contentDescription = null, tint = StitchPurpleText)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text("AI API Keys", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = StitchTextPrimary)
-                                Text("$keySourceDescription · Live captions", fontSize = 12.sp, color = StitchTextSecondary)
-                            }
-                        }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                            contentDescription = "Configure Key",
-                            tint = StitchTextMuted,
-                            modifier = Modifier.size(14.dp)
+                            contentDescription = null,
+                            tint = StitchTextSecondary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Storage & Security Section
-            Text(
-                text = "Storage & Grounding",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = StitchCyan
-                )
+                },
+                onClick = onNavigateToInterfaceScale
             )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(imageVector = Icons.Default.Security, contentDescription = null, tint = StitchCyan)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Grounded Intelligence", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = StitchTextPrimary)
-                            Text("Chat & takeaways are strictly derived from your note transcripts", fontSize = 12.sp, color = StitchTextSecondary)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = StitchTextSecondary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text("Local File System", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = StitchTextPrimary)
-                            Text("Audio (.m4a), Transcripts (.txt), Summaries (.md)", fontSize = 12.sp, color = StitchTextSecondary)
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // About Card
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = StitchSurfaceVariant.copy(alpha = 0.5f)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text("EchoNotes", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = StitchCyan)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text("AI Voice Intelligence & Real-Time Synthesis", fontSize = 13.sp, color = StitchTextSecondary)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text("v1.3.0 • Google Stitch Edition", fontSize = 11.sp, color = StitchTextMuted)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun SyncStatusRow(syncStatus: CloudSyncStatus) {
-    val (icon, tint, label) = when {
-        syncStatus.failedUploads > 0 -> Triple(
-            Icons.Default.CloudOff,
-            StitchRed,
-            "${syncStatus.failedUploads} upload${if (syncStatus.failedUploads == 1) "" else "s"} failed"
+private fun VoiceAndAiSection(
+    isLiveSttFallbackEnabled: Boolean,
+    onSttFallbackChange: (Boolean) -> Unit,
+    activeModelName: String,
+    onShowApiKeyDialog: () -> Unit,
+    onNavigateToOfflineVoiceModels: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "VOICE & AI INTELLIGENCE",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = StitchTextSecondary,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 4.dp)
         )
-
-        syncStatus.isSyncing || syncStatus.pendingUploads > 0 || syncStatus.pendingDeletions > 0 -> Triple(
-            Icons.Default.CloudSync,
-            StitchCyan,
-            buildString {
-                append(if (syncStatus.isSyncing) "Syncing" else "Waiting to sync")
-                append(" • ${syncStatus.pendingUploads} pending")
-                if (syncStatus.pendingDeletions > 0) append(" • ${syncStatus.pendingDeletions} to delete")
-            }
-        )
-
-        syncStatus.lastError != null -> Triple(
-            Icons.Default.CloudOff,
-            StitchRed,
-            syncStatus.lastError ?: "Cloud sync issue"
-        )
-
-        else -> Triple(
-            Icons.Default.CloudDone,
-            StitchGreen,
-            if (syncStatus.lastSyncedAt > 0L) {
-                "Up to date • ${android.text.format.DateUtils.getRelativeTimeSpanString(syncStatus.lastSyncedAt)}"
-            } else {
-                "Up to date"
-            }
-        )
-    }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (syncStatus.isSyncing) {
-            CircularProgressIndicator(
-                color = StitchCyan,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(14.dp)
+        SettingsCard {
+            // Speech-to-Text Fallback Row
+            SettingsRowItem(
+                icon = Icons.Default.Mic,
+                title = "Speech-to-Text Fallback",
+                rightContent = {
+                    Switch(
+                        checked = isLiveSttFallbackEnabled,
+                        onCheckedChange = onSttFallbackChange,
+                        colors = stitchSwitchColors()
+                    )
+                }
             )
-        } else {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(16.dp)
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // AI Model Engine Row
+            SettingsRowItem(
+                icon = Icons.Default.Memory,
+                title = "AI Model Engine",
+                subtitle = activeModelName.ifEmpty { "Gemini 1.5 Flash" },
+                onClick = onShowApiKeyDialog
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Offline Voice Models Row
+            SettingsRowItem(
+                icon = Icons.Default.CloudDownload,
+                title = "Offline Voice Models",
+                subtitle = "Hugging Face · Addis Scribe & OpenWhisper",
+                onClick = onNavigateToOfflineVoiceModels
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // AI API Keys Row
+            SettingsRowItem(
+                icon = Icons.Default.Key,
+                title = "AI API Keys",
+                onClick = onShowApiKeyDialog
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun StorageAndDataSection(
+    onNavigateToTrash: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = label,
-            fontSize = 12.sp,
-            color = StitchTextSecondary
+            text = "STORAGE & DATA",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = StitchTextSecondary,
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 4.dp)
         )
+        SettingsCard {
+            // Grounded Intelligence Row
+            SettingsRowItem(
+                icon = Icons.Default.Hub,
+                title = "Grounded Intelligence",
+                onClick = { }
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Local File System Row
+            SettingsRowItem(
+                icon = Icons.Default.FolderOpen,
+                title = "Local File System",
+                onClick = { }
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Trash Collection Row
+            SettingsRowItem(
+                icon = Icons.Default.DeleteOutline,
+                title = "Trash Collection",
+                onClick = onNavigateToTrash
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+        border = BorderStroke(1.dp, StitchCardOutline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun SettingsRowItem(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    rightContent: @Composable (RowScope.() -> Unit)? = null,
+    onClick: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(StitchSurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = StitchTextPrimary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = StitchTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = StitchTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        if (rightContent != null) {
+            rightContent()
+        } else {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = StitchTextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthlyUsageRing(
+    progress: Float = 0.75f,
+    percentageText: String = "75%",
+    modifier: Modifier = Modifier
+) {
+    val trackColor = StitchSurfaceVariant
+    val progressColor = WavelogsAccentOrange
+
+    Box(
+        modifier = modifier.size(80.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeWidth = 7.dp.toPx()
+            val diameter = size.minDimension - strokeWidth
+            val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+            val arcSize = Size(diameter, diameter)
+
+            // Track circle
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth)
+            )
+
+            // Progress arc starting from top (-90 degrees)
+            drawArc(
+                color = progressColor,
+                startAngle = -90f,
+                sweepAngle = 360f * progress,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            )
+        }
+        Text(
+            text = percentageText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = StitchTextPrimary
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SettingsScreenPreview() {
+    EchoNotesTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StitchBackground)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            AccountAndUsageSection(
+                currentUserEmail = "lealemsisay85@gmail.com",
+                onSyncNow = {},
+                onEnableDrive = {},
+                onShowAuthDialog = {}
+            )
+            AppearanceAndDisplaySection(
+                interfaceScaleDisplayName = "Default",
+                onNavigateToPerformanceAppearance = {},
+                onNavigateToInterfaceScale = {}
+            )
+        }
     }
 }
