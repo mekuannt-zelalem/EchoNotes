@@ -33,9 +33,21 @@ class TrashViewModel(
         }
     }
 
+    fun restoreNotes(noteIds: Set<String>) {
+        viewModelScope.launch {
+            noteIds.forEach { repository.restoreNote(it) }
+        }
+    }
+
     fun deletePermanently(noteId: String) {
         viewModelScope.launch {
             repository.deletePermanently(noteId)
+        }
+    }
+
+    fun deletePermanentlyBatch(noteIds: Set<String>) {
+        viewModelScope.launch {
+            noteIds.forEach { repository.deletePermanently(it) }
         }
     }
 

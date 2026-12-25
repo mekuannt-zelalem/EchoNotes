@@ -389,6 +389,14 @@ class DashboardViewModel(
         }
     }
 
+    fun deleteNotes(noteIds: Set<String>) {
+        viewModelScope.launch {
+            noteIds.forEach { id ->
+                repository.deleteNote(id)
+            }
+        }
+    }
+
     fun setNoteFavorite(noteId: String, isFavorite: Boolean) {
         viewModelScope.launch {
             repository.setNoteFavorite(noteId, isFavorite)

@@ -2,61 +2,91 @@ package com.example.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SwitchDefaults
 
-// Dark Palette Tokens (Google Stitch Ultra-Dark)
-val StitchBackgroundDark = Color(0xFF0D0E15)
-val StitchSurfaceDark = Color(0xFF171824)
-val StitchSurfaceVariantDark = Color(0xFF1F2130)
-val StitchCardOutlineDark = Color(0xFF292C3E)
-val StitchOutlineVariantDark = Color(0xFF212332)
+// Wavelogs Design System Color Tokens (Light Reference)
+val WavelogsBackground = Color(0xFFF8F8F8)
+val WavelogsCardSurface = Color(0xFFFFFFFF)
+val WavelogsAccentOrange = Color(0xFFFC6800)
+val WavelogsDarkPrimary = Color(0xFF202020)
+val WavelogsSecondaryText = Color(0xFF888888)
+
+// Dark Palette Tokens (Wavelogs Clean Dark Theme)
+val StitchBackgroundDark = Color(0xFF121212)
+val StitchSurfaceDark = Color(0xFF1E1E1E)
+val StitchSurfaceVariantDark = Color(0xFF252525)
+val StitchCardOutlineDark = Color(0xFF333333)
+val StitchOutlineVariantDark = Color(0xFF333333)
 val StitchTextPrimaryDark = Color(0xFFFFFFFF)
-val StitchTextSecondaryDark = Color(0xFF9EA1B5)
-val StitchTextMutedDark = Color(0xFF686B80)
+val StitchTextSecondaryDark = Color(0xFFBDBDBD)
+val StitchTextMutedDark = Color(0xFFBDBDBD)
 
-// Light Palette Tokens (Modern Stitch Clean Light)
-val StitchBackgroundLight = Color(0xFFF6F8FD)
-val StitchSurfaceLight = Color(0xFFFFFFFF)
-val StitchSurfaceVariantLight = Color(0xFFEFF2F9)
-val StitchCardOutlineLight = Color(0xFFE2E6F0)
-val StitchOutlineVariantLight = Color(0xFFE8ECF5)
-val StitchTextPrimaryLight = Color(0xFF121420)
-val StitchTextSecondaryLight = Color(0xFF5B6077)
-val StitchTextMutedLight = Color(0xFF868B9E)
+// Light Palette Tokens (Wavelogs Clean Reference)
+val StitchBackgroundLight = WavelogsBackground
+val StitchSurfaceLight = WavelogsCardSurface
+val StitchSurfaceVariantLight = Color(0xFFEEEEEE)
+val StitchCardOutlineLight = Color(0xFFEEEEEE)
+val StitchOutlineVariantLight = Color(0xFFEEEEEE)
+val StitchTextPrimaryLight = WavelogsDarkPrimary
+val StitchTextSecondaryLight = WavelogsSecondaryText
+val StitchTextMutedLight = WavelogsSecondaryText
 
-// Dynamic Composable Color Accessors
+// Dynamic Color Accessors
 val StitchBackground: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchBackgroundDark else StitchBackgroundLight
+    get() = if (ThemeManager.isDarkTheme) StitchBackgroundDark else StitchBackgroundLight
 
 val StitchSurface: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchSurfaceDark else StitchSurfaceLight
+    get() = if (ThemeManager.isDarkTheme) StitchSurfaceDark else StitchSurfaceLight
 
 val StitchSurfaceVariant: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchSurfaceVariantDark else StitchSurfaceVariantLight
+    get() = if (ThemeManager.isDarkTheme) StitchSurfaceVariantDark else StitchSurfaceVariantLight
 
 val StitchCardOutline: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchCardOutlineDark else StitchCardOutlineLight
+    get() = if (ThemeManager.isDarkTheme) StitchCardOutlineDark else StitchCardOutlineLight
 
 val StitchOutlineVariant: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchOutlineVariantDark else StitchOutlineVariantLight
+    get() = if (ThemeManager.isDarkTheme) StitchOutlineVariantDark else StitchOutlineVariantLight
 
 val StitchTextPrimary: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchTextPrimaryDark else StitchTextPrimaryLight
+    get() = if (ThemeManager.isDarkTheme) StitchTextPrimaryDark else StitchTextPrimaryLight
 
 val StitchTextSecondary: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchTextSecondaryDark else StitchTextSecondaryLight
+    get() = if (ThemeManager.isDarkTheme) StitchTextSecondaryDark else StitchTextSecondaryLight
 
 val StitchTextMuted: Color
-    @Composable get() = if (ThemeManager.isDarkTheme) StitchTextMutedDark else StitchTextMutedLight
+    get() = if (ThemeManager.isDarkTheme) StitchTextMutedDark else StitchTextMutedLight
 
-// Vibrant Brand Accents
-val StitchPurple = Color(0xFF6332F6)
-val StitchPurpleGradientEnd = Color(0xFF7E48FD)
-val StitchPurpleContainer = Color(0xFF251A4D)
-val StitchPurpleText = Color(0xFFB998FF)
+fun stitchPrimaryButtonColor(): Color = if (ThemeManager.isDarkTheme) Color(0xFF252525) else WavelogsAccentOrange
 
-val StitchCyan = Color(0xFF00E5FF)
-val StitchCyanContainer = Color(0xFF0C2C38)
-val StitchCyanText = Color(0xFF5CE7FF)
+// Wavelogs Accent and Monochrome Mapping
+val StitchPurple: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252525) else WavelogsAccentOrange
+
+val StitchPurpleGradientEnd: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252525) else WavelogsAccentOrange
+
+val StitchPurpleContainer: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252525) else Color(0xFFFFFFFF)
+
+val StitchPurpleText: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFFFFFFFF) else WavelogsAccentOrange
+
+val StitchCyan: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252525) else WavelogsAccentOrange
+
+val StitchCyanContainer: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252525) else Color(0xFFFFFFFF)
+
+val StitchCyanText: Color
+    get() = if (ThemeManager.isDarkTheme) Color(0xFFFFFFFF) else WavelogsAccentOrange
+
+@Composable
+fun stitchSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = if (ThemeManager.isDarkTheme) Color.White else Color(0xFF202020),
+    checkedTrackColor = if (ThemeManager.isDarkTheme) Color(0xFF777777) else Color(0xFF404040),
+    uncheckedThumbColor = if (ThemeManager.isDarkTheme) Color(0xFFBDBDBD) else Color(0xFF888888),
+    uncheckedTrackColor = if (ThemeManager.isDarkTheme) Color(0xFF333333) else Color(0xFFDDDDDD)
+)
 
 val StitchGreen = Color(0xFF00E676)
 val StitchGreenContainer = Color(0xFF0C3322)
@@ -65,10 +95,15 @@ val StitchRed = Color(0xFFFF5252)
 val StitchRedContainer = Color(0xFF33141E)
 
 // Backward compatibility tokens
-val PrimaryViolet = StitchPurple
-val PrimaryVioletLight = StitchPurpleGradientEnd
-val PrimaryContainerViolet = StitchPurpleContainer
-val AccentSparkle = StitchPurpleText
-val SecondaryTeal = StitchCyan
-val WaveformActive = StitchCyan
-val WaveformInactive = Color(0xFF2D3044)
+val PrimaryViolet: Color
+    get() = StitchPurple
+val PrimaryVioletLight: Color
+    get() = StitchPurpleGradientEnd
+val PrimaryContainerViolet: Color
+    get() = StitchPurpleContainer
+val AccentSparkle: Color
+    get() = StitchPurpleText
+val SecondaryTeal: Color
+    get() = StitchCyan
+val WaveformActive = WavelogsAccentOrange
+val WaveformInactive = Color(0xFFFFCCAA)
