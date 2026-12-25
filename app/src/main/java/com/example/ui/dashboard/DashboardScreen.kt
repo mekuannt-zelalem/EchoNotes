@@ -510,7 +510,7 @@ fun DashboardScreen(
                 singleLine = true
             )
 
-            // Category Filter Pills (matching screen 5.png)
+            // Category Filter Pills (matching home notes feed design)
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -899,18 +899,33 @@ fun StitchNoteCard(
                 }
             }
 
-            // Right Duration Badge
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = StitchSurfaceVariant
+            // Right Duration Badge with Favorite Star
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    text = note.formattedDuration.ifBlank { "00:00" },
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = StitchTextPrimary
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StitchSurfaceVariant
+                ) {
+                    Text(
+                        text = note.formattedDuration.ifBlank { "00:00" },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = StitchTextPrimary
+                    )
+                }
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = if (note.isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = if (note.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                        tint = if (note.isFavorite) StitchRed else StitchTextSecondary
+                    )
+                }
             }
         }
     }
