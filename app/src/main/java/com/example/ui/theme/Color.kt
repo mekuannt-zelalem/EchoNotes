@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SwitchDefaults
 
-// Stitch Design System Color Tokens (Light Crisp Alabaster & Dark Obsidian-Indigo)
+// Stitch Design System Color Tokens (HTML Light Reference)
 val WavelogsBackground = Color(0xFFF9F9FA)
 val WavelogsCardSurface = Color(0xFFFFFFFF)
 val WavelogsAccentOrange = Color(0xFFFF5A26)
@@ -21,10 +21,10 @@ val StitchTextPrimaryDark = Color(0xFFF3F5F9)
 val StitchTextSecondaryDark = Color(0xFF94A0B8)
 val StitchTextMutedDark = Color(0xFF94A0B8)
 
-// Light Palette Tokens (Stitch Crisp Alabaster Theme)
+// Light Palette Tokens (HTML Stitch Light Theme)
 val StitchBackgroundLight = WavelogsBackground
 val StitchSurfaceLight = WavelogsCardSurface
-val StitchSurfaceVariantLight = Color(0xFFE2E2E3)
+val StitchSurfaceVariantLight = Color(0xFFF3F3F4)
 val StitchCardOutlineLight = Color(0xFFE8E8E9)
 val StitchOutlineVariantLight = Color(0xFFE4BEB4)
 val StitchTextPrimaryLight = WavelogsDarkPrimary
@@ -58,18 +58,18 @@ val StitchTextMuted: Color
 
 fun stitchPrimaryButtonColor(): Color = if (ThemeManager.isDarkTheme) Color(0xFF252D40) else WavelogsAccentOrange
 
-// Stitch Accent and Monochrome Mapping
+// Accent and Monochrome Mapping
 val StitchPurple: Color
     get() = if (ThemeManager.isDarkTheme) Color(0xFF252D40) else WavelogsAccentOrange
 
 val StitchPurpleGradientEnd: Color
-    get() = if (ThemeManager.isDarkTheme) Color(0xFF1E2536) else Color(0xFFFF7A4D)
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252D40) else Color(0xFFFF7A4D)
 
 val StitchPurpleContainer: Color
-    get() = if (ThemeManager.isDarkTheme) Color(0xFF1E2536) else Color(0xFFFFFFFF)
+    get() = if (ThemeManager.isDarkTheme) Color(0xFF252D40) else Color(0xFFFFFFFF)
 
 val StitchPurpleText: Color
-    get() = if (ThemeManager.isDarkTheme) Color(0xFF38BDF8) else WavelogsAccentOrange
+    get() = if (ThemeManager.isDarkTheme) Color(0xFFF3F5F9) else WavelogsAccentOrange
 
 val StitchCyan: Color
     get() = if (ThemeManager.isDarkTheme) Color(0xFF38BDF8) else WavelogsAccentOrange
@@ -82,9 +82,9 @@ val StitchCyanText: Color
 
 @Composable
 fun stitchSwitchColors() = SwitchDefaults.colors(
-    checkedThumbColor = if (ThemeManager.isDarkTheme) Color.White else Color(0xFF1A1C1D),
-    checkedTrackColor = if (ThemeManager.isDarkTheme) Color(0xFFFF5A26) else Color(0xFFE4E1E6),
-    uncheckedThumbColor = if (ThemeManager.isDarkTheme) Color(0xFF94A0B8) else Color(0xFF5F5E61),
+    checkedThumbColor = Color.White,
+    checkedTrackColor = WavelogsAccentOrange,
+    uncheckedThumbColor = if (ThemeManager.isDarkTheme) Color(0xFF94A0B8) else Color.White,
     uncheckedTrackColor = if (ThemeManager.isDarkTheme) Color(0xFF1E2536) else Color(0xFFEEEEEF)
 )
 

@@ -1,72 +1,35 @@
 package com.example.ui.favorites
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.files.NoteExporter
 import com.example.domain.model.Note
 import com.example.domain.repository.NoteRepository
 import com.example.ui.components.BottomNavigationBar
 import com.example.ui.navigation.Screen
-import com.example.ui.theme.StitchBackground
-import com.example.ui.theme.StitchCardOutline
-import com.example.ui.theme.StitchPurple
-import com.example.ui.theme.StitchPurpleContainer
-import com.example.ui.theme.StitchPurpleText
-import com.example.ui.theme.StitchRed
-import com.example.ui.theme.StitchSurface
-import com.example.ui.theme.StitchTextMuted
-import com.example.ui.theme.StitchTextPrimary
-import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -79,47 +42,368 @@ fun FavoritesScreen(
     noteRepository: NoteRepository,
     onNavigateBack: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
-    onNavigate: (String) -> Unit
+    onNavigate: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val favorites by noteRepository.getFavoriteNotes().collectAsState(initial = emptyList())
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
+    var selectedNoteIds by remember { mutableStateOf(emptySet<String>()) }
+    var actionNote by remember { mutableStateOf<Note?>(null) }
+    val isSelectionMode = selectedNoteIds.isNotEmpty()
+
+    if (actionNote != null) {
+        val note = actionNote!!
+        ModalBottomSheet(
+            onDismissRequest = { actionNote = null },
+            containerColor = StitchSurface,
+            scrimColor = Color.Black.copy(alpha = 0.5f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = note.title.ifBlank { "Untitled Recording" },
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = StitchTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                HorizontalDivider(color = StitchCardOutline)
+
+                // Share Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                NoteExporter.shareMultipleNotes(context, listOf(n))
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Share Recording",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextPrimary
+                        )
+                        Text(
+                            text = "Share audio file or summary text",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                // Delete Option (Move to Trash)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                coroutineScope.launch {
+                                    noteRepository.deleteNote(n.id)
+                                    snackbarHostState.showSnackbar("Recording moved to Trash")
+                                }
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchRedContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = null,
+                            tint = StitchRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Move to Trash",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchRed
+                        )
+                        Text(
+                            text = "Can be restored anytime from Trash",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                // Select Multiple Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                selectedNoteIds = selectedNoteIds + n.id
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LibraryAddCheck,
+                            contentDescription = null,
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Select Multiple",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextPrimary
+                        )
+                        Text(
+                            text = "Select multiple recordings to delete or share",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(StitchBackground)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(StitchBackground),
         containerColor = StitchBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Favorites",
-                            color = StitchTextPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${favorites.size} saved ${if (favorites.size == 1) "note" else "notes"}",
-                            color = StitchTextSecondary,
-                            fontSize = 12.sp
-                        )
+            if (isSelectionMode) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(StitchSurface),
+                    color = StitchSurface,
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            IconButton(onClick = { selectedNoteIds = emptySet() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancel Selection",
+                                    tint = StitchTextPrimary
+                                )
+                            }
+                            Text(
+                                text = "${selectedNoteIds.size} selected",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Select All / Deselect All
+                            IconButton(
+                                onClick = {
+                                    val allVisibleIds = favorites.map { it.id }.toSet()
+                                    selectedNoteIds = if (selectedNoteIds.containsAll(allVisibleIds)) {
+                                        emptySet()
+                                    } else {
+                                        allVisibleIds
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (selectedNoteIds.containsAll(favorites.map { it.id }.toSet())) Icons.Default.Deselect else Icons.Default.SelectAll,
+                                    contentDescription = "Select All",
+                                    tint = StitchTextPrimary
+                                )
+                            }
+
+                            // Share Selected
+                            IconButton(
+                                onClick = {
+                                    val notesToShare = favorites.filter { it.id in selectedNoteIds }
+                                    NoteExporter.shareMultipleNotes(context, notesToShare)
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Share Selected",
+                                    tint = StitchTextPrimary
+                                )
+                            }
+
+                            // Delete Selected
+                            IconButton(
+                                onClick = {
+                                    val count = selectedNoteIds.size
+                                    val idsToDelete = selectedNoteIds
+                                    selectedNoteIds = emptySet()
+                                    coroutineScope.launch {
+                                        idsToDelete.forEach { noteRepository.deleteNote(it) }
+                                        snackbarHostState.showSnackbar("$count ${if (count == 1) "recording" else "recordings"} moved to Trash")
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "Delete Selected",
+                                    tint = StitchRed
+                                )
+                            }
+                        }
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = StitchTextPrimary
-                        )
+                }
+            } else {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(StitchBackground.copy(alpha = 0.9f)),
+                    color = StitchBackground.copy(alpha = 0.9f),
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(StitchSurface)
+                                    .border(1.dp, StitchCardOutline, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = null,
+                                    tint = WavelogsAccentOrange,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Favorites",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = StitchTextPrimary
+                                )
+                                Text(
+                                    text = "${favorites.size} saved ${if (favorites.size == 1) "note" else "notes"}",
+                                    fontSize = 12.sp,
+                                    color = StitchTextSecondary
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(StitchSurface)
+                                    .border(1.dp, StitchCardOutline, CircleShape)
+                                    .clickable { },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Sort and filter",
+                                    tint = StitchTextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(StitchSurface)
+                                    .border(1.dp, StitchCardOutline, CircleShape)
+                                    .clickable { },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = StitchTextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = StitchBackground)
-            )
+                }
+            }
         },
         bottomBar = {
             BottomNavigationBar(
@@ -127,26 +411,101 @@ fun FavoritesScreen(
                 onNavigate = onNavigate
             )
         }
-    ) { padding ->
-        if (favorites.isEmpty()) {
-            FavoritesEmptyState(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                onBrowseNotes = { onNavigate(Screen.Dashboard.route) }
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(StitchBackground),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (favorites.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(76.dp),
+                            shape = CircleShape,
+                            color = StitchSurfaceVariant
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Favorite,
+                                    contentDescription = null,
+                                    tint = WavelogsAccentOrange,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Text(
+                            text = "Your favorites live here",
+                            color = StitchTextPrimary,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Save important notes with the heart icon to find them quickly whenever you need them.",
+                            color = StitchTextSecondary,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Button(
+                            onClick = { onNavigate(Screen.Recorder.route) },
+                            colors = ButtonDefaults.buttonColors(containerColor = WavelogsAccentOrange),
+                            shape = RoundedCornerShape(24.dp)
+                        ) {
+                            Icon(Icons.Default.Mic, contentDescription = null, tint = Color.White)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Record New Note", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
                 items(favorites, key = Note::id) { note ->
+                    val isSelected = note.id in selectedNoteIds
                     FavoriteNoteCard(
                         note = note,
-                        onClick = { onNavigateToDetail(note.id) },
+                        isSelected = isSelected,
+                        isSelectionMode = isSelectionMode,
+                        onClick = {
+                            if (isSelectionMode) {
+                                selectedNoteIds = if (isSelected) {
+                                    selectedNoteIds - note.id
+                                } else {
+                                    selectedNoteIds + note.id
+                                }
+                            } else {
+                                onNavigateToDetail(note.id)
+                            }
+                        },
+                        onLongClick = {
+                            if (isSelectionMode) {
+                                selectedNoteIds = if (isSelected) {
+                                    selectedNoteIds - note.id
+                                } else {
+                                    selectedNoteIds + note.id
+                                }
+                            } else {
+                                actionNote = note
+                            }
+                        },
+                        onToggleSelect = {
+                            selectedNoteIds = if (isSelected) {
+                                selectedNoteIds - note.id
+                            } else {
+                                selectedNoteIds + note.id
+                            }
+                        },
                         onRemove = {
                             coroutineScope.launch {
                                 try {
@@ -163,64 +522,72 @@ fun FavoritesScreen(
                         }
                     )
                 }
+
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                        border = BorderStroke(1.dp, StitchCardOutline)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BookmarkBorder,
+                                contentDescription = null,
+                                tint = StitchTextSecondary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = "Tap the heart on any voice note to keep important transcripts pinned here for instant access.",
+                                fontSize = 13.sp,
+                                color = StitchTextSecondary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                lineHeight = 19.sp
+                            )
+                            Button(
+                                onClick = { onNavigate(Screen.Recorder.route) },
+                                colors = ButtonDefaults.buttonColors(containerColor = WavelogsAccentOrange),
+                                shape = RoundedCornerShape(24.dp),
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Record New Note",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-@Composable
-private fun FavoritesEmptyState(
-    modifier: Modifier = Modifier,
-    onBrowseNotes: () -> Unit
-) {
-    Column(
-        modifier = modifier.padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Surface(
-            modifier = Modifier.size(76.dp),
-            shape = CircleShape,
-            color = StitchPurpleContainer
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Favorite,
-                    contentDescription = null,
-                    tint = StitchPurpleText,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = "Your favorites live here",
-            color = StitchTextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Save important notes with the heart icon to find them quickly whenever you need them.",
-            color = StitchTextSecondary,
-            fontSize = 14.sp,
-            lineHeight = 21.sp
-        )
-        Spacer(modifier = Modifier.height(20.dp))
-        Button(
-            onClick = onBrowseNotes,
-            colors = ButtonDefaults.buttonColors(containerColor = StitchPurple),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text("Browse notes", color = Color.White, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FavoriteNoteCard(
     note: Note,
+    isSelected: Boolean = false,
+    isSelectionMode: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleSelect: () -> Unit,
     onRemove: () -> Unit
 ) {
     val date = remember(note.timestamp) {
@@ -233,68 +600,123 @@ private fun FavoriteNoteCard(
         else -> "Audio saved; transcript is processing or unavailable."
     }
 
+    val iconVector = when (note.category.lowercase(Locale.ROOT)) {
+        "lectures", "study" -> Icons.Default.School
+        "ideas", "brainstorm" -> Icons.Default.Lightbulb
+        else -> Icons.Default.GraphicEq
+    }
+
+    val borderColor = if (isSelected) WavelogsAccentOrange else StitchCardOutline
+    val containerBg = if (isSelected) WavelogsAccentOrange.copy(alpha = 0.08f) else StitchSurface
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = StitchSurface),
-        border = BorderStroke(1.dp, StitchCardOutline)
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = containerBg),
+        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (note.isLocked) "Protected note" else note.title.ifBlank { "Untitled Recording" },
-                        color = StitchTextPrimary,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            if (isSelectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect() },
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = WavelogsAccentOrange,
+                        uncheckedColor = StitchTextSecondary
                     )
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Text(text = date, color = StitchTextMuted, fontSize = 12.sp)
-                }
-                IconButton(
-                    onClick = onRemove,
+                )
+            } else {
+                Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
+                        .background(StitchSurfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = null,
+                        tint = WavelogsAccentOrange,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (note.isLocked) "Protected note" else note.title.ifBlank { "Untitled Recording" },
+                    color = StitchTextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = date,
+                    color = StitchTextSecondary,
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = snippet,
+                    color = StitchTextSecondary,
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = StitchSurfaceVariant
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(WavelogsAccentOrange)
+                        )
+                        Text(
+                            text = "${note.category} • ${note.formattedDuration}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextPrimary
+                        )
+                    }
+                }
+            }
+
+            if (!isSelectionMode) {
+                IconButton(
+                    onClick = onRemove,
+                    modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Favorite,
                         contentDescription = "Remove from Favorites",
-                        tint = StitchRed
+                        tint = WavelogsAccentOrange
                     )
                 }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = snippet,
-                color = StitchTextSecondary,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote,
-                    contentDescription = null,
-                    tint = StitchPurpleText,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = "${note.category} • ${note.formattedDuration}",
-                    color = StitchPurpleText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
             }
         }
     }
