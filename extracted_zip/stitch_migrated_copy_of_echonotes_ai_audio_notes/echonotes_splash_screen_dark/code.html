@@ -1,0 +1,189 @@
+<!DOCTYPE html><html class="dark" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>EchoNotes — Splash (Dark)</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed": "#f3f5f9",
+            "surface-container-lowest": "#131722",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#381810",
+            "secondary": "#94a0b8",
+            "secondary-container": "#1e2536",
+            "error-container": "#4c1419",
+            "on-primary-fixed": "#ffb5a0",
+            "surface-container-low": "#181d2b",
+            "on-error-container": "#ffb4ab",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#e0f2fe",
+            "surface-variant": "#252d40",
+            "tertiary-fixed": "#0e293d",
+            "on-primary-fixed-variant": "#ff9875",
+            "surface-dim": "#07080c",
+            "primary-container": "#ff5a26",
+            "on-secondary-container": "#b8c2d6",
+            "surface-tint": "#ff7a4d",
+            "error": "#f87171",
+            "on-tertiary-fixed-variant": "#7dd3fc",
+            "primary-fixed-dim": "#ffb5a0",
+            "surface-container-highest": "#2d364d",
+            "surface": "#0b0d13",
+            "secondary-fixed": "#1e2536",
+            "on-background": "#f3f5f9",
+            "primary": "#ff7a4d",
+            "surface-container-high": "#252d40",
+            "background": "#0b0d13",
+            "on-tertiary-fixed": "#bae6fd",
+            "inverse-primary": "#b02f00",
+            "surface-container": "#1d2333",
+            "inverse-on-surface": "#1a1c1d",
+            "on-tertiary": "#0b0d13",
+            "on-primary-container": "#ffffff",
+            "tertiary": "#38bdf8",
+            "on-surface": "#f3f5f9",
+            "on-secondary": "#0b0d13",
+            "surface-bright": "#111520",
+            "outline": "#64748b",
+            "secondary-fixed-dim": "#334155",
+            "tertiary-fixed-dim": "#38bdf8",
+            "on-surface-variant": "#a3adc2",
+            "outline-variant": "#2a3347",
+            "tertiary-container": "#0284c7",
+            "on-secondary-fixed-variant": "#cbd5e1",
+            "inverse-surface": "#f3f5f9"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "gutter": "0.75rem",
+            "margin": "1.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "title-md": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style data-stitch-css-vh="dfcb2025216d40c5===
+    @keyframes pulse-dot {
+      0%, 80%, 100% {
+        transform: scale(0.75);
+        opacity: 0.35;
+      }
+      40% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    .dot-1 { animation: pulse-dot 1.4s ease-in-out infinite; }
+    .dot-2 { animation: pulse-dot 1.4s ease-in-out 0.2s infinite; }
+    .dot-3 { animation: pulse-dot 1.4s ease-in-out 0.4s infinite; }
+    body {
+      min-height: max(884px, 100dvh);
+      background-color: #0B0D13 !important;
+      background-image: radial-gradient(ellipse 95% 42% at 50% 0%, rgba(255, 90, 38, 0.14), rgba(56, 102, 204, 0.09) 55%, transparent 100%) !important;
+      background-attachment: fixed !important;
+      color: #F3F5F9 !important;
+    }
+  ">
+    @keyframes pulse-dot {
+      0%, 80%, 100% {
+        transform: scale(0.75);
+        opacity: 0.35;
+      }
+      40% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    .dot-1 { animation: pulse-dot 1.4s ease-in-out infinite; }
+    .dot-2 { animation: pulse-dot 1.4s ease-in-out 0.2s infinite; }
+    .dot-3 { animation: pulse-dot 1.4s ease-in-out 0.4s infinite; }
+    body {
+      min-height: max(884px, 884px);
+      background-color: #0B0D13 !important;
+      background-image: radial-gradient(ellipse 95% 42% at 50% 0%, rgba(255, 90, 38, 0.14), rgba(56, 102, 204, 0.09) 55%, transparent 100%) !important;
+      background-attachment: fixed !important;
+      color: #F3F5F9 !important;
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<main class="relative min-h-[884px] w-full flex flex-col items-center justify-between px-margin py-space-xl overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+<!-- Top Spacer for Optical Centering -->
+<div aria-hidden="true" class="h-8 w-full shrink-0"></div>
+<!-- Centerpiece: Ambient Glow + Tactile App Icon + Brand Typography -->
+<section class="relative flex flex-col items-center justify-center text-center max-w-xs w-full">
+<!-- Coral-Orange & Indigo Ambient Radial Glow -->
+<div aria-hidden="true" class="absolute -top-12 w-72 h-72 rounded-full bg-primary-container/[0.14] blur-3xl pointer-events-none"></div>
+<div aria-hidden="true" class="absolute -top-4 w-56 h-56 rounded-full bg-tertiary/[0.08] blur-2xl pointer-events-none"></div>
+<!-- Tactile App Icon Container -->
+<div class="relative z-10 w-24 h-24 rounded-3xl bg-gradient-to-b from-[#1a2030] to-[#121622] border border-outline-variant shadow-[0_12px_32px_rgba(0,0,0,0.55),0_0_28px_rgba(255,90,38,0.16)] flex items-center justify-center mb-space-lg">
+<div class="flex items-center justify-center" data-icon="graphic_eq">
+<span class="material-symbols-outlined text-primary text-[44px] leading-none drop-shadow-[0_0_12px_rgba(255,122,77,0.45)]" style="font-variation-settings: &#39;wght&#39; 500;">graphic_eq</span>
+</div>
+</div>
+<!-- Brand Wordmark & Tagline -->
+<h1 class="relative z-10 font-display-lg-mobile text-display-lg-mobile font-bold text-on-surface tracking-tight mb-space-xs">
+        EchoNotes
+      </h1>
+<p class="relative z-10 font-body-md text-body-md text-secondary">
+        Voice Intelligence &amp; Real-Time Synthesis
+      </p>
+</section>
+<!-- Bottom Area: Minimal Coral-Orange Loading Indicator & Version Caption -->
+<footer class="flex flex-col items-center gap-space-md w-full pb-space-sm">
+<div aria-label="Loading" class="flex items-center justify-center gap-2" role="status">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container shadow-[0_0_8px_rgba(255,90,38,0.6)] dot-1"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container shadow-[0_0_8px_rgba(255,90,38,0.6)] dot-2"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container shadow-[0_0_8px_rgba(255,90,38,0.6)] dot-3"></span>
+</div>
+<p class="font-label-md text-label-md text-secondary/70">
+        v1.3.0
+      </p>
+</footer>
+</main>
+
+</body></html>

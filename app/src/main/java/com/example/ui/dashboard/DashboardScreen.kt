@@ -7,7 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.comphttps://github.com/mekuannt-zelalem/EchoNotes/pull/15/conflict?name=app%252Fsrc%252Fmain%252Fjava%252Fcom%252Fexample%252Fui%252Fdashboard%252FDashboardScreen.kt&ancestor_oid=ac4f1d6b5eeb4b31eeb368ca08eafe4f5a084c05&base_oid=3fa69d0d0de8fd54190be0b199dc15e0ef50866c&head_oid=a3a93cae6008b9fa3c721434824e3115e4c95d45ose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -780,6 +780,27 @@ private fun NoteCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Left Audio Icon Badge
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(WavelogsAccentOrange.copy(alpha = 0.15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -812,6 +833,39 @@ private fun NoteCard(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (note.isLocked) "Protected note" else note.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            ),
+                            color = StitchTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = formattedDate,
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                            Text(
+                                text = "•",
+                                fontSize = 12.sp,
+                                color = StitchTextMuted
+                            )
+                            Text(
+                                text = "$wordCount words",
                 }
 
                 Column(
@@ -920,6 +974,28 @@ private fun NoteCard(
                             )
                         }
                     }
+                }
+
+                // Top Right Play Button
+                Surface(
+                    shape = CircleShape,
+                    color = StitchSurfaceVariant,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable(onClick = onClick)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Play",
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -935,23 +1011,127 @@ private fun NoteCard(
                     }
                 }
 
+            // Bottom Row: Duration Badge, Category Pill, Sync Status
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CloudDone,
-                        contentDescription = null,
-                        tint = StitchTextSecondary,
-                        modifier = Modifier.size(15.dp)
+                    // Duration Badge
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = StitchSurfaceVariant
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = null,
+                                tint = StitchTextSecondary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = note.formattedDuration.ifBlank { "00:00" },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StitchTextPrimary
+                            )
+                        }
+                    }
+
+                    // Category Pill
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFF5252).copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = note.category.ifBlank { "Meetings" },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFFF5252)
+                        )
+                    }
+                }
+
+                // Sync Status / Processing
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (isSynced) StitchGreen else WavelogsAccentOrange)
                     )
                     Text(
-                        text = "Synced",
-                        fontSize = 12.sp,
-                        color = StitchTextSecondary
+                        text = if (isSynced) "Synced" else "Processing",
+                        fontSize = 11.sp,
+                        color = StitchTextSecondary,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun EmptyStitchNotesView(
+    isSearch: Boolean,
+    onStartRecord: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = 64.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(24.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(CircleShape)
+                    .background(StitchPurpleContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isSearch) Icons.Default.Search else Icons.Default.Mic,
+                    contentDescription = null,
+                    tint = StitchPurpleText,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = if (isSearch) "No notes match your search" else "No voice notes captured yet",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = StitchTextPrimary
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = if (isSearch) "Try searching for a different keyword or tag" else "Tap 'Record Note' to capture lectures, meetings, and ideas with live transcription and Gemini AI synthesis.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = StitchTextSecondary,
+                modifier = Modifier.padding(horizontal = 24.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                fontSize = 13.sp
+            )
         }
     }
 }

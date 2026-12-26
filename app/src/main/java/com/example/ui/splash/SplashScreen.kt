@@ -82,6 +82,33 @@ fun SplashScreen(
                                 primaryOrange.copy(alpha = if (isDark) 0.12f else 0.06f),
                                 Color.Transparent
                             ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            // Animated soundwave bars
+                            val heights = listOf(wave1.dp, wave2.dp, wave3.dp)
+                            repeat(3) { index ->
+                                Box(
+                                    modifier = Modifier
+                                        .padding(horizontal = 2.dp)
+                                        .width(5.dp)
+                                        .height(heights[index])
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(StitchCyan)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
                             center = Offset(size.width * 0.5f, size.height * 0.35f),
                             radius = size.width * 0.5f
                         )

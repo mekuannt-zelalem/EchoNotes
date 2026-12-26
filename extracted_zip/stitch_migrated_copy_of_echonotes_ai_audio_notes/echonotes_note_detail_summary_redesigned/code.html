@@ -1,0 +1,373 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>EchoNotes — Note Detail</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed": "#1b1b1e",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#ffdbd1",
+            "secondary": "#5f5e61",
+            "secondary-container": "#e4e1e6",
+            "error-container": "#ffdad6",
+            "on-primary-fixed": "#3b0a00",
+            "surface-container-low": "#f3f3f4",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#002f44",
+            "surface-variant": "#e2e2e3",
+            "tertiary-fixed": "#c6e7ff",
+            "on-primary-fixed-variant": "#862200",
+            "surface-dim": "#dadadb",
+            "primary-container": "#ff5a26",
+            "on-secondary-container": "#656467",
+            "surface-tint": "#b02f00",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#004c6c",
+            "primary-fixed-dim": "#ffb5a0",
+            "surface-container-highest": "#e2e2e3",
+            "surface": "#f9f9fa",
+            "secondary-fixed": "#e4e1e6",
+            "on-background": "#1a1c1d",
+            "primary": "#b02f00",
+            "surface-container-high": "#e8e8e9",
+            "background": "#f9f9fa",
+            "on-tertiary-fixed": "#001e2e",
+            "inverse-primary": "#ffb5a0",
+            "surface-container": "#eeeeef",
+            "inverse-on-surface": "#f0f1f2",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#561200",
+            "tertiary": "#00658e",
+            "on-surface": "#1a1c1d",
+            "on-secondary": "#ffffff",
+            "surface-bright": "#f9f9fa",
+            "outline": "#8f7067",
+            "secondary-fixed-dim": "#c8c5ca",
+            "tertiary-fixed-dim": "#83cfff",
+            "on-surface-variant": "#5b4039",
+            "outline-variant": "#e4beb4",
+            "tertiary-container": "#009cd8",
+            "on-secondary-fixed-variant": "#47464a",
+            "inverse-surface": "#2f3132"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "gutter": "0.75rem",
+            "margin": "1.25rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "title-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .material-symbols-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style data-stitch-css-vh="08cd4b111bbde276===
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  ">
+    body {
+      min-height: max(884px, 884px);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface min-h-[884px] antialiased selection:bg-primary-fixed selection:text-on-primary-fixed" data-stitch-vh="min-h-[884px]===min-h-screen">
+<div class="max-w-md mx-auto min-h-[884px] flex flex-col pb-44" data-stitch-vh="min-h-[884px]===min-h-screen">
+<!-- Top Bar -->
+<header class="sticky top-0 z-30 bg-surface/95 backdrop-blur-md shadow-[0_1px_3px_rgba(26,28,29,0.06)] px-margin py-space-md flex items-center justify-between">
+<button aria-label="Back" class="w-10 h-10 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)] flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm text-on-surface">Note Detail</h1>
+<div class="flex items-center gap-space-sm">
+<button aria-label="Share" class="w-10 h-10 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)] flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">ios_share</span>
+</button>
+<button aria-label="More options" class="w-10 h-10 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)] flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+</header>
+<main class="px-margin flex-1 flex flex-col gap-space-md">
+<!-- Note Header -->
+<section class="pt-space-xs">
+<h2 class="font-headline-lg text-headline-lg text-on-surface">What Is An LLM?</h2>
+<p class="mt-space-xs font-label-md text-label-md text-secondary">Oct 11, 2026 • 2 min 38 sec • 4,250 words</p>
+</section>
+<!-- Audio Player Card -->
+<section class="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] flex flex-col gap-gutter">
+<div class="flex items-center gap-gutter">
+<button aria-label="Play audio" class="w-11 h-11 shrink-0 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_4px_12px_rgba(255,90,38,0.28)] hover:opacity-95 active:scale-95 transition-all duration-150" id="play-toggle" type="button">
+<span class="material-symbols-outlined material-symbols-filled text-[22px]" id="play-icon">play_arrow</span>
+</button>
+<!-- Waveform Scrubber -->
+<div aria-label="Audio waveform scrubber" class="flex-1 flex items-center justify-between gap-[3px] h-9 px-space-xs cursor-pointer">
+<span class="w-[3px] h-3 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-5 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-7 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-4 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-8 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-6 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-4 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-7 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-9 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-5 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-3 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-6 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-8 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-4 rounded-full bg-primary-container"></span>
+<span class="w-[3px] h-6 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-8 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-5 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-3 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-7 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-4 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-6 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-8 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-5 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-3 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-4 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-6 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-4 rounded-full bg-surface-container-high"></span>
+<span class="w-[3px] h-3 rounded-full bg-surface-container-high"></span>
+</div>
+</div>
+<div class="flex items-center justify-between pt-space-xs border-t border-surface-container-low">
+<span class="font-label-sm text-label-sm text-secondary tabular-nums">01:14 / 02:38</span>
+<button class="px-space-sm py-space-xs rounded-full bg-surface-container-low hover:bg-surface-container text-on-surface font-label-sm text-label-sm transition-colors" id="speed-toggle" type="button">
+            1.0x
+          </button>
+</div>
+</section>
+<!-- Segmented Pill Tab Switcher -->
+<nav aria-label="Note sections" class="bg-surface-container-low p-space-xs rounded-full flex items-center gap-space-xs border border-surface-container-high">
+<button class="tab-btn flex-1 py-2 px-space-sm rounded-full bg-on-surface text-surface-container-lowest font-label-md text-label-md transition-all duration-150" data-tab="summary" type="button">
+          Summary
+        </button>
+<button class="tab-btn flex-1 py-2 px-space-sm rounded-full text-secondary hover:text-on-surface font-label-md text-label-md transition-all duration-150" data-tab="transcript" type="button">
+          Transcript
+        </button>
+<button class="tab-btn flex-1 py-2 px-space-sm rounded-full text-secondary hover:text-on-surface font-label-md text-label-md transition-all duration-150" data-tab="actions" type="button">
+          Action Items
+        </button>
+</nav>
+<!-- Tab Content: Summary -->
+<div class="tab-panel flex flex-col gap-gutter" id="tab-summary">
+<!-- Executive Summary Card -->
+<article class="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] flex flex-col gap-gutter">
+<div class="flex items-center gap-space-sm">
+<span class="w-1 h-5 rounded-full bg-primary-container"></span>
+<h3 class="font-title-md text-title-md text-on-surface">Executive Summary</h3>
+</div>
+<p class="font-body-md text-body-md text-secondary leading-relaxed">
+            Large Language Models (LLMs) are deep neural networks trained on vast text corpora to predict and generate human-like language. By leveraging transformer architectures and self-attention mechanisms, they capture long-range context, enabling reasoning, summarization, and code generation across diverse domains.
+          </p>
+<div class="pt-space-xs border-t border-surface-container-low">
+<h4 class="font-label-lg text-label-lg text-on-surface mb-space-sm">Key Takeaways</h4>
+<ul class="flex flex-col gap-space-sm">
+<li class="flex items-start gap-space-sm">
+<span class="mt-2 w-1.5 h-1.5 rounded-full bg-primary-container shrink-0"></span>
+<span class="font-body-md text-body-md text-secondary">Transformers process tokens in parallel rather than sequentially, dramatically improving training efficiency.</span>
+</li>
+<li class="flex items-start gap-space-sm">
+<span class="mt-2 w-1.5 h-1.5 rounded-full bg-primary-container shrink-0"></span>
+<span class="font-body-md text-body-md text-secondary">Pre-training builds broad world knowledge, while fine-tuning and RLHF align outputs with user intent.</span>
+</li>
+<li class="flex items-start gap-space-sm">
+<span class="mt-2 w-1.5 h-1.5 rounded-full bg-primary-container shrink-0"></span>
+<span class="font-body-md text-body-md text-secondary">Context window size and retrieval-augmented generation (RAG) govern factual accuracy in production.</span>
+</li>
+</ul>
+</div>
+</article>
+<!-- Action Items Card -->
+<article class="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] flex flex-col gap-gutter">
+<div class="flex items-center justify-between">
+<h3 class="font-title-md text-title-md text-on-surface">Action Items</h3>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container-low px-space-sm py-space-xs rounded-full">3 tasks</span>
+</div>
+<div class="flex flex-col gap-space-sm">
+<label class="flex items-start gap-gutter p-space-sm rounded-lg hover:bg-surface-container-low/60 cursor-pointer transition-colors">
+<input checked class="mt-0.5 w-4 h-4 rounded text-primary-container border-surface-variant focus:ring-primary-container focus:ring-offset-0" type="checkbox">
+<span class="font-body-md text-body-md text-on-surface">Share transformer architecture diagram with the product engineering team</span>
+</label>
+<label class="flex items-start gap-gutter p-space-sm rounded-lg hover:bg-surface-container-low/60 cursor-pointer transition-colors">
+<input class="mt-0.5 w-4 h-4 rounded text-primary-container border-surface-variant focus:ring-primary-container focus:ring-offset-0" type="checkbox">
+<span class="font-body-md text-body-md text-on-surface">Benchmark RAG latency vs. fine-tuned small models for Q4 roadmap</span>
+</label>
+<label class="flex items-start gap-gutter p-space-sm rounded-lg hover:bg-surface-container-low/60 cursor-pointer transition-colors">
+<input class="mt-0.5 w-4 h-4 rounded text-primary-container border-surface-variant focus:ring-primary-container focus:ring-offset-0" type="checkbox">
+<span class="font-body-md text-body-md text-on-surface">Draft glossary of key LLM terms for onboarding documentation</span>
+</label>
+</div>
+</article>
+</div>
+<!-- Tab Content: Transcript (Hidden by default) -->
+<div class="tab-panel hidden flex-col gap-gutter" id="tab-transcript">
+<article class="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] flex flex-col gap-space-md">
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-primary-container">00:00</span>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+              So when people ask what an LLM actually is, the simplest way to frame it is a statistical engine for language that has learned structure, nuance, and reasoning patterns from billions of documents.
+            </p>
+</div>
+<div class="flex flex-col gap-space-xs">
+<span class="font-label-sm text-label-sm text-primary-container">00:48</span>
+<p class="font-body-md text-body-md text-on-surface leading-relaxed">
+              The breakthrough came with the transformer architecture. Instead of reading word by word, self-attention lets the model weigh relationships between every token in a passage simultaneously.
+            </p>
+</div>
+</article>
+</div>
+<!-- Tab Content: Action Items Only (Hidden by default) -->
+<div class="tab-panel hidden flex-col gap-gutter" id="tab-actions">
+<article class="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] flex flex-col gap-space-sm">
+<h3 class="font-title-md text-title-md text-on-surface mb-space-xs">All Action Items</h3>
+<label class="flex items-start gap-gutter p-space-sm rounded-lg hover:bg-surface-container-low/60 cursor-pointer transition-colors">
+<input checked class="mt-0.5 w-4 h-4 rounded text-primary-container border-surface-variant focus:ring-primary-container focus:ring-offset-0" type="checkbox">
+<span class="font-body-md text-body-md text-on-surface">Share transformer architecture diagram with the product engineering team</span>
+</label>
+<label class="flex items-start gap-gutter p-space-sm rounded-lg hover:bg-surface-container-low/60 cursor-pointer transition-colors">
+<input class="mt-0.5 w-4 h-4 rounded text-primary-container border-surface-variant focus:ring-primary-container focus:ring-offset-0" type="checkbox">
+<span class="font-body-md text-body-md text-on-surface">Benchmark RAG latency vs. fine-tuned small models for Q4 roadmap</span>
+</label>
+<label class="flex items-start gap-gutter p-space-sm rounded-lg hover:bg-surface-container-low/60 cursor-pointer transition-colors">
+<input class="mt-0.5 w-4 h-4 rounded text-primary-container border-surface-variant focus:ring-primary-container focus:ring-offset-0" type="checkbox">
+<span class="font-body-md text-body-md text-on-surface">Draft glossary of key LLM terms for onboarding documentation</span>
+</label>
+</article>
+</div>
+</main>
+<!-- Floating Coral-Orange Pill CTA -->
+<div class="fixed bottom-24 left-0 right-0 z-40 flex justify-center pointer-events-none">
+<button class="pointer-events-auto bg-gradient-to-br from-[#ff7a4d] to-[#ff5a26] text-white rounded-full px-space-lg py-3 shadow-[0_4px_14px_rgba(255,90,38,0.35),0_10px_24px_rgba(255,90,38,0.22)] flex items-center gap-space-sm font-label-lg text-label-lg hover:opacity-95 active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">chat_bubble</span>
+<span>Chat with Note</span>
+</button>
+</div>
+<!-- BottomNavBar (5-tab Floating Pill Dock) -->
+<nav aria-label="Bottom Navigation" class="fixed bottom-0 left-0 w-full z-50 flex justify-center items-center pt-6 pb-4 bg-gradient-to-t from-surface via-surface/85 to-surface/0 pointer-events-none">
+<div class="pointer-events-auto bg-surface-container-lowest shadow-[0_4px_12px_rgba(26,28,29,0.08),0_12px_28px_rgba(26,28,29,0.10)] px-2 py-2 flex items-center gap-2 rounded-full border border-surface-container-high">
+<button aria-label="Home" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Home</span>
+</button>
+<button aria-label="Study AI" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="school">school</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Study AI</span>
+</button>
+<button aria-label="Record" class="flex flex-col items-center justify-center bg-on-surface text-surface-container-lowest shadow-[0_2px_6px_rgba(26,28,29,0.18)] rounded-full px-5 py-1.5 active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="mic">mic</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Record</span>
+</button>
+<button aria-label="Favorites" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="favorite">favorite</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Favorites</span>
+</button>
+<button aria-label="Settings" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Settings</span>
+</button>
+</div>
+</nav>
+</div>
+<script>
+    const playToggle = document.getElementById('play-toggle');
+    const playIcon = document.getElementById('play-icon');
+    let isPlaying = false;
+
+    playToggle.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+    });
+
+    const speedToggle = document.getElementById('speed-toggle');
+    const speeds = ['1.0x', '1.25x', '1.5x', '2.0x'];
+    let speedIndex = 0;
+
+    speedToggle.addEventListener('click', () => {
+      speedIndex = (speedIndex + 1) % speeds.length;
+      speedToggle.textContent = speeds[speedIndex];
+    });
+
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+
+        tabButtons.forEach(b => {
+          b.classList.remove('bg-on-surface', 'text-surface-container-lowest');
+          b.classList.add('text-secondary');
+        });
+        btn.classList.add('bg-on-surface', 'text-surface-container-lowest');
+        btn.classList.remove('text-secondary');
+
+        tabPanels.forEach(panel => {
+          if (panel.id === `tab-${target}`) {
+            panel.classList.remove('hidden');
+            panel.classList.add('flex');
+          } else {
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

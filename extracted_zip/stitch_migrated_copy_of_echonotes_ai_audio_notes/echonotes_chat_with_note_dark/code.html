@@ -1,0 +1,305 @@
+<!DOCTYPE html><html class="dark" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>EchoNotes - Chat with Note</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+                    "on-secondary-fixed": "#f3f5f9",
+                    "surface-container-lowest": "#131722",
+                    "on-primary": "#ffffff",
+                    "primary-fixed": "#381810",
+                    "secondary": "#94a0b8",
+                    "secondary-container": "#1e2536",
+                    "error-container": "#4c1419",
+                    "on-primary-fixed": "#ffb5a0",
+                    "surface-container-low": "#181d2b",
+                    "on-error-container": "#ffb4ab",
+                    "on-error": "#ffffff",
+                    "on-tertiary-container": "#e0f2fe",
+                    "surface-variant": "#252d40",
+                    "tertiary-fixed": "#0e293d",
+                    "on-primary-fixed-variant": "#ff9875",
+                    "surface-dim": "#07080c",
+                    "primary-container": "#ff5a26",
+                    "on-secondary-container": "#b8c2d6",
+                    "surface-tint": "#ff7a4d",
+                    "error": "#f87171",
+                    "on-tertiary-fixed-variant": "#7dd3fc",
+                    "primary-fixed-dim": "#ffb5a0",
+                    "surface-container-highest": "#2d364d",
+                    "surface": "#0b0d13",
+                    "secondary-fixed": "#1e2536",
+                    "on-background": "#f3f5f9",
+                    "primary": "#ff7a4d",
+                    "surface-container-high": "#252d40",
+                    "background": "#0b0d13",
+                    "on-tertiary-fixed": "#bae6fd",
+                    "inverse-primary": "#b02f00",
+                    "surface-container": "#1d2333",
+                    "inverse-on-surface": "#1a1c1d",
+                    "on-tertiary": "#0b0d13",
+                    "on-primary-container": "#ffffff",
+                    "tertiary": "#38bdf8",
+                    "on-surface": "#f3f5f9",
+                    "on-secondary": "#0b0d13",
+                    "surface-bright": "#111520",
+                    "outline": "#64748b",
+                    "secondary-fixed-dim": "#334155",
+                    "tertiary-fixed-dim": "#38bdf8",
+                    "on-surface-variant": "#a3adc2",
+                    "outline-variant": "#2a3347",
+                    "tertiary-container": "#0284c7",
+                    "on-secondary-fixed-variant": "#cbd5e1",
+                    "inverse-surface": "#f3f5f9"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "gutter": "0.75rem",
+            "margin": "1.25rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "title-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style data-stitch-css-vh="08cd4b111bbde276===
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  ">
+    body {
+      min-height: max(884px, 884px);
+    }
+  </style>
+  <style>
+    body {
+      background-color: #0B0D13 !important;
+      background-image: radial-gradient(ellipse 95% 42% at 50% 0%, rgba(255, 90, 38, 0.12), rgba(56, 102, 204, 0.09) 55%, transparent 100%) !important;
+      background-attachment: fixed !important;
+      color: #F3F5F9 !important;
+    }
+    .dark-grad-surface, article.bg-surface-container-lowest, section.bg-surface-container-lowest {
+      background-image: linear-gradient(165deg, rgba(28, 35, 54, 0.94) 0%, rgba(17, 21, 33, 0.98) 100%) !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.50), 0 12px 28px rgba(4, 6, 14, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+    }
+    .dark-grad-pill {
+      background-image: linear-gradient(180deg, #1E2538 0%, #131722 100%) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 14px 32px rgba(255, 90, 38, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+    }
+</style>
+</head>
+<body class="bg-surface text-on-surface min-h-[884px] flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed" data-stitch-vh="min-h-[884px]===min-h-screen">
+<!-- Top Bar -->
+<header class="sticky top-0 z-30 bg-[#0B0D13]/90 backdrop-blur-md border-b border-white/[0.06] shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
+<div class="max-w-3xl mx-auto px-margin py-2.5 flex items-center justify-between gap-space-sm">
+<!-- Circular White Back Arrow Button -->
+<button aria-label="Back" class="w-10 h-10 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)] flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-200 shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<!-- Centered Title & Subtitle -->
+<div class="flex flex-col items-center text-center min-w-0">
+<h1 class="font-title-md text-title-md text-on-surface truncate">Chat with Note</h1>
+<p class="font-label-md text-label-md text-secondary truncate">What Is An LLM? • 02:38</p>
+</div>
+<!-- Subtle Audio Pill -->
+<button class="h-10 px-3.5 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)] flex items-center gap-1.5 text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-200 shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary-container">graphic_eq</span>
+<span class="font-label-md text-label-md text-on-surface">Audio</span>
+</button>
+</div>
+</header>
+<!-- Conversation Area -->
+<main class="flex-1 w-full max-w-3xl mx-auto px-margin pt-3 pb-64 flex flex-col gap-3" id="chat-feed">
+<!-- User Message Bubble -->
+<div class="flex justify-end">
+<div class="bg-gradient-to-br from-[#ff7a4d] to-[#ff5a26] text-white rounded-full px-5 py-2.5 max-w-[85%] shadow-[0_4px_14px_rgba(255,90,38,0.30)]">
+<p class="font-body-md text-body-md">What were the main points?</p>
+</div>
+</div>
+<!-- Assistant Response Card -->
+<div class="flex justify-start">
+<article class="w-full bg-surface-container-lowest border border-surface-container-high rounded-2xl p-4 shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] space-y-3">
+<!-- Card Header -->
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary-container" style="font-variation-settings: &#39;FILL&#39; 1;">auto_awesome</span>
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Key Takeaways</span>
+</div>
+<!-- Structured Takeaways -->
+<div class="space-y-3">
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-on-surface">Source of AI Information</h2>
+<p class="font-body-md text-body-md text-secondary leading-relaxed">
+              Large Language Models are trained on massive datasets of public text, books, and articles to learn grammar, facts, and reasoning patterns.
+            </p>
+</div>
+<div class="h-px bg-surface-container"></div>
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-on-surface">How AI Actually Works</h2>
+<p class="font-body-md text-body-md text-secondary leading-relaxed">
+              Rather than retrieving stored answers, the model predicts the next most probable token in a sequence based on context and learned weights.
+            </p>
+</div>
+<div class="h-px bg-surface-container"></div>
+<div class="space-y-1">
+<h2 class="font-title-md text-title-md text-on-surface">Limitations &amp; Risks</h2>
+<p class="font-body-md text-body-md text-secondary leading-relaxed">
+              Models can occasionally hallucinate plausible-sounding inaccuracies and reflect biases present in their training data, requiring human verification.
+            </p>
+</div>
+</div>
+<!-- Timestamp Citation Pill -->
+<div class="pt-0.5">
+<button class="inline-flex items-center gap-1.5 bg-surface-container-low hover:bg-surface-container text-on-surface-variant rounded-full px-3 py-1.5 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[15px] text-primary-container" style="font-variation-settings: &#39;FILL&#39; 1;">play_circle</span>
+<span class="font-label-md text-label-md">00:45 - 02:10</span>
+</button>
+</div>
+</article>
+</div>
+</main>
+<!-- Bottom Sticky Input & Prompt Chips -->
+<div class="fixed bottom-0 inset-x-0 z-40 bg-gradient-to-t from-[#0B0D13] via-[#0B0D13]/95 to-transparent pt-3 pb-24">
+<div class="max-w-3xl mx-auto px-margin space-y-2.5">
+<!-- Horizontal Scrolling Prompt Chips -->
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+<button class="prompt-chip shrink-0 bg-surface-container-lowest border border-surface-container-high rounded-full px-3.5 py-1.5 font-label-md text-label-md text-on-surface shadow-[0_1px_2px_rgba(26,28,29,0.06)] hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+          What tasks were assigned?
+        </button>
+<button class="prompt-chip shrink-0 bg-surface-container-lowest border border-surface-container-high rounded-full px-3.5 py-1.5 font-label-md text-label-md text-on-surface shadow-[0_1px_2px_rgba(26,28,29,0.06)] hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+          Summarize in 1 sentence
+        </button>
+<button class="prompt-chip shrink-0 bg-surface-container-lowest border border-surface-container-high rounded-full px-3.5 py-1.5 font-label-md text-label-md text-on-surface shadow-[0_1px_2px_rgba(26,28,29,0.06)] hover:bg-surface-container-low active:scale-95 transition-all" type="button">
+          Key definitions
+        </button>
+</div>
+<!-- Enlarged AI Chat Input Composer -->
+<form class="bg-surface-container-lowest border border-surface-container-high rounded-2xl p-3 pl-4 flex items-end gap-3 shadow-[0_4px_12px_rgba(26,28,29,0.08),0_12px_28px_rgba(26,28,29,0.10)] focus-within:border-primary-container transition-colors" id="chat-form">
+<textarea autocomplete="off" class="flex-1 bg-transparent border-none p-0 focus:ring-0 resize-none text-[19px] leading-[27px] font-normal text-on-surface placeholder:text-secondary/80 placeholder:text-[19px]" id="chat-input" placeholder="Ask anything about this note..." rows="3"></textarea>
+<button aria-label="Send message" class="w-11 h-11 rounded-full bg-primary-container text-on-primary shadow-[0_2px_6px_rgba(176,47,0,0.22),0_4px_12px_rgba(255,90,38,0.24)] flex items-center justify-center shrink-0 hover:brightness-105 active:scale-95 transition-all duration-200" type="submit">
+<span class="material-symbols-outlined text-[22px]">arrow_upward</span>
+</button>
+</form>
+</div>
+</div>
+<!-- BottomNavBar (5-tab Floating Pill Dock, Home active) -->
+<nav aria-label="Bottom Navigation" class="fixed bottom-0 left-0 w-full z-50 flex justify-center items-center pt-6 pb-4 bg-gradient-to-t from-[#0B0D13] via-[#0B0D13]/85 to-transparent pointer-events-none">
+<div class="pointer-events-auto dark-grad-pill px-2 py-2 flex items-center gap-2 rounded-full border border-surface-container-high">
+<button aria-current="page" aria-label="Home" class="flex flex-col items-center justify-center text-on-surface px-3 py-1.5 rounded-full hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-[10px] font-semibold leading-none mt-0.5">Home</span>
+</button>
+<button aria-label="Study AI" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="school">school</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Study AI</span>
+</button>
+<button aria-label="Record" class="flex flex-col items-center justify-center bg-white text-[#0B0D13] shadow-[0_2px_8px_rgba(0,0,0,0.35)] rounded-full px-5 py-1.5 active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="mic">mic</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Record</span>
+</button>
+<button aria-label="Favorites" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="favorite">favorite</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Favorites</span>
+</button>
+<button aria-label="Settings" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Settings</span>
+</button>
+</div>
+</nav>
+<script>
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const chatFeed = document.getElementById('chat-feed');
+    const promptChips = document.querySelectorAll('.prompt-chip');
+
+    function appendUserMessage(text) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'flex justify-end';
+      const bubble = document.createElement('div');
+      bubble.className = 'bg-gradient-to-br from-[#ff7a4d] to-[#ff5a26] text-white rounded-full px-5 py-2.5 max-w-[85%] shadow-[0_4px_14px_rgba(255,90,38,0.30)]';
+      const p = document.createElement('p');
+      p.className = 'font-body-md text-body-md';
+      p.textContent = text;
+      bubble.appendChild(p);
+      wrapper.appendChild(bubble);
+      chatFeed.appendChild(wrapper);
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    promptChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const text = chip.textContent.trim();
+        appendUserMessage(text);
+      });
+    });
+
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.dispatchEvent(new Event('submit'));
+      }
+    });
+
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      appendUserMessage(text);
+      chatInput.value = '';
+    });
+  </script>
+</body></html>

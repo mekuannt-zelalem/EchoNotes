@@ -1,0 +1,169 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>EchoNotes — Splash</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#e4e1e6",
+            "secondary-container": "#e4e1e6",
+            "tertiary-container": "#009cd8",
+            "tertiary-fixed": "#c6e7ff",
+            "on-secondary-container": "#656467",
+            "on-primary": "#ffffff",
+            "surface-dim": "#dadadb",
+            "surface-bright": "#f9f9fa",
+            "on-tertiary-fixed-variant": "#004c6c",
+            "primary-container": "#ff5a26",
+            "outline-variant": "#e4beb4",
+            "surface-tint": "#b02f00",
+            "inverse-primary": "#ffb5a0",
+            "on-primary-fixed-variant": "#862200",
+            "surface": "#f9f9fa",
+            "secondary": "#5f5e61",
+            "surface-container": "#eeeeef",
+            "on-primary-container": "#561200",
+            "on-secondary-fixed-variant": "#47464a",
+            "primary-fixed": "#ffdbd1",
+            "secondary-fixed-dim": "#c8c5ca",
+            "primary-fixed-dim": "#ffb5a0",
+            "tertiary": "#00658e",
+            "on-surface": "#1a1c1d",
+            "on-primary-fixed": "#3b0a00",
+            "surface-container-highest": "#e2e2e3",
+            "on-tertiary-container": "#002f44",
+            "error-container": "#ffdad6",
+            "surface-container-low": "#f3f3f4",
+            "outline": "#8f7067",
+            "on-error-container": "#93000a",
+            "on-surface-variant": "#5b4039",
+            "on-secondary-fixed": "#1b1b1e",
+            "on-error": "#ffffff",
+            "primary": "#b02f00",
+            "on-secondary": "#ffffff",
+            "on-background": "#1a1c1d",
+            "error": "#ba1a1a",
+            "background": "#f9f9fa",
+            "surface-container-high": "#e8e8e9",
+            "inverse-on-surface": "#f0f1f2",
+            "inverse-surface": "#2f3132",
+            "on-tertiary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-tertiary-fixed": "#001e2e",
+            "surface-variant": "#e2e2e3",
+            "tertiary-fixed-dim": "#83cfff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "gutter": "0.75rem",
+            "margin": "1.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-md": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "title-md": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    @keyframes pulse-dot {
+      0%, 80%, 100% {
+        transform: scale(0.75);
+        opacity: 0.35;
+      }
+      40% {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    .dot-1 { animation: pulse-dot 1.4s ease-in-out infinite; }
+    .dot-2 { animation: pulse-dot 1.4s ease-in-out 0.2s infinite; }
+    .dot-3 { animation: pulse-dot 1.4s ease-in-out 0.4s infinite; }
+  </style>
+<style data-stitch-css-vh="08cd4b111bbde276===
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  ">
+    body {
+      min-height: max(884px, 884px);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<main class="relative min-h-[884px] w-full flex flex-col items-center justify-between px-margin py-space-xl overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+<!-- Top Spacer for Optical Centering -->
+<div aria-hidden="true" class="h-8 w-full shrink-0"></div>
+<!-- Centerpiece: Glow + Tactile App Icon + Brand Typography -->
+<section class="relative flex flex-col items-center justify-center text-center max-w-xs w-full">
+<!-- Subtle Coral-Orange Radial Glow (~6% opacity) -->
+<div aria-hidden="true" class="absolute -top-10 w-64 h-64 rounded-full bg-primary-container/[0.06] blur-3xl pointer-events-none"></div>
+<!-- Tactile App Icon Container -->
+<div class="relative z-10 w-24 h-24 rounded-3xl bg-surface-container-lowest border border-surface-container shadow-[0_8px_24px_rgba(17,18,20,0.06)] flex items-center justify-center mb-space-lg">
+<div class="flex items-center justify-center" data-icon="graphic_eq">
+<span class="material-symbols-outlined text-primary-container text-[44px] leading-none" style="font-variation-settings: &#39;wght&#39; 500;">graphic_eq</span>
+</div>
+</div>
+<!-- Brand Wordmark & Tagline -->
+<h1 class="relative z-10 font-display-lg-mobile text-display-lg-mobile font-bold text-on-surface tracking-tight mb-space-xs">
+        EchoNotes
+      </h1>
+<p class="relative z-10 font-body-md text-body-md text-secondary">
+        Voice Intelligence &amp; Real-Time Synthesis
+      </p>
+</section>
+<!-- Bottom Area: Minimal Coral-Orange Loading Indicator & Version Caption -->
+<footer class="flex flex-col items-center gap-space-md w-full pb-space-sm">
+<div aria-label="Loading" class="flex items-center justify-center gap-2" role="status">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container dot-1"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container dot-2"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container dot-3"></span>
+</div>
+<p class="font-label-md text-label-md text-secondary/70">
+        v1.3.0
+      </p>
+</footer>
+</main>
+</body></html>

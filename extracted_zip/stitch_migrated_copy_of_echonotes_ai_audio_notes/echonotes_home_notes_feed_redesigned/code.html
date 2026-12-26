@@ -1,0 +1,478 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<title>EchoNotes — Home Notes Feed</title>
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed": "#1b1b1e",
+            "surface-container-lowest": "#ffffff",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#ffdbd1",
+            "secondary": "#5f5e61",
+            "secondary-container": "#e4e1e6",
+            "error-container": "#ffdad6",
+            "on-primary-fixed": "#3b0a00",
+            "surface-container-low": "#f3f3f4",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#002f44",
+            "surface-variant": "#e2e2e3",
+            "tertiary-fixed": "#c6e7ff",
+            "on-primary-fixed-variant": "#862200",
+            "surface-dim": "#dadadb",
+            "primary-container": "#ff5a26",
+            "on-secondary-container": "#656467",
+            "surface-tint": "#b02f00",
+            "error": "#ba1a1a",
+            "on-tertiary-fixed-variant": "#004c6c",
+            "primary-fixed-dim": "#ffb5a0",
+            "surface-container-highest": "#e2e2e3",
+            "surface": "#f9f9fa",
+            "secondary-fixed": "#e4e1e6",
+            "on-background": "#1a1c1d",
+            "primary": "#b02f00",
+            "surface-container-high": "#e8e8e9",
+            "background": "#f9f9fa",
+            "on-tertiary-fixed": "#001e2e",
+            "inverse-primary": "#ffb5a0",
+            "surface-container": "#eeeeef",
+            "inverse-on-surface": "#f0f1f2",
+            "on-tertiary": "#ffffff",
+            "on-primary-container": "#561200",
+            "tertiary": "#00658e",
+            "on-surface": "#1a1c1d",
+            "on-secondary": "#ffffff",
+            "surface-bright": "#f9f9fa",
+            "outline": "#8f7067",
+            "secondary-fixed-dim": "#c8c5ca",
+            "tertiary-fixed-dim": "#83cfff",
+            "on-surface-variant": "#5b4039",
+            "outline-variant": "#e4beb4",
+            "tertiary-container": "#009cd8",
+            "on-secondary-fixed-variant": "#47464a",
+            "inverse-surface": "#2f3132"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "gutter": "0.75rem",
+            "margin": "1.25rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-sm": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "display-lg-mobile": ["Plus Jakarta Sans"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "title-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "display-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "display-lg-mobile": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "headline-lg": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 2.2s linear infinite;
+    }
+  </style>
+<style data-stitch-css-vh="08cd4b111bbde276===
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  ">
+    body {
+      min-height: max(884px, 884px);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface min-h-[884px] antialiased selection:bg-primary-fixed selection:text-on-primary-fixed" data-stitch-vh="min-h-[884px]===min-h-screen">
+<!-- TopAppBar -->
+<header class="sticky top-0 z-40 bg-surface/95 backdrop-blur-md shadow-[0_1px_3px_rgba(26,28,29,0.06)]">
+<div class="max-w-4xl mx-auto flex justify-between items-center w-full px-margin py-3">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-full bg-primary-fixed flex items-center justify-center text-primary shadow-[0_1px_2px_rgba(176,47,0,0.12)]">
+<span class="material-symbols-outlined" data-icon="graphic_eq" style="font-size: 20px;">graphic_eq</span>
+</div>
+<h1 class="text-headline-md font-headline-md font-bold tracking-tight text-on-surface">EchoNotes</h1>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)]">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-sm text-label-sm text-on-surface">Synced</span>
+</div>
+<button aria-label="Search notes" class="w-10 h-10 rounded-full bg-surface-container-lowest border border-surface-container-high flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-200 shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)]" id="searchToggleBtn" type="button">
+<span class="material-symbols-outlined" data-icon="search" style="font-size: 20px;">search</span>
+</button>
+<button aria-label="New recording" class="w-10 h-10 rounded-full bg-surface-container-lowest border border-surface-container-high flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all duration-200 shadow-[0_1px_2px_rgba(26,28,29,0.07),0_2px_6px_rgba(26,28,29,0.04)]" type="button">
+<span class="material-symbols-outlined" data-icon="add" style="font-size: 20px;">add</span>
+</button>
+</div>
+</div>
+<!-- Expandable Search Bar -->
+<div class="hidden max-w-4xl mx-auto px-margin pb-3" id="searchBarContainer">
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3.5 text-secondary" data-icon="search" style="font-size: 18px;">search</span>
+<input class="w-full pl-10 pr-4 py-2.5 bg-surface-container-lowest border border-surface-container-high rounded-xl shadow-[0_1px_2px_rgba(26,28,29,0.06),0_2px_6px_rgba(26,28,29,0.03)] text-body-md font-body-md text-on-surface placeholder:text-secondary focus:outline-none focus:border-primary-container focus:ring-0 transition-colors" id="searchInput" placeholder="Search previous recordings..." type="text">
+</div>
+</div>
+</header>
+<!-- Main Content: Home Notes Feed -->
+<main class="max-w-4xl mx-auto px-margin pt-4 pb-36 space-y-4">
+<!-- Horizontal Scrollable Category Chips -->
+<section aria-label="Recording categories" class="flex items-center gap-2 overflow-x-auto py-1 -mx-margin px-margin" style="scrollbar-width: none; -ms-overflow-style: none;">
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-primary-container text-on-primary font-label-md text-label-md shadow-[0_2px_6px_rgba(176,47,0,0.22),0_4px_12px_rgba(255,90,38,0.24)] active:scale-95 transition-all duration-200" data-filter="all" type="button">
+        All
+      </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.05)] text-on-surface font-label-md text-label-md hover:bg-surface-container active:scale-95 transition-all duration-200" data-filter="meetings" type="button">
+        Meetings
+      </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.05)] text-on-surface font-label-md text-label-md hover:bg-surface-container active:scale-95 transition-all duration-200" data-filter="ideas" type="button">
+        Ideas
+      </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.05)] text-on-surface font-label-md text-label-md hover:bg-surface-container active:scale-95 transition-all duration-200" data-filter="tasks" type="button">
+        Tasks
+      </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.05)] text-on-surface font-label-md text-label-md hover:bg-surface-container active:scale-95 transition-all duration-200" data-filter="personal" type="button">
+        Personal
+      </button>
+</section>
+<!-- Section Header -->
+<div class="flex items-center justify-between">
+<h2 class="text-headline-sm font-headline-sm text-on-surface">Previous Recordings</h2>
+<span class="text-label-md font-label-md text-secondary" id="recordingCount">5 recordings</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-gutter md:gap-space-md" id="notesList">
+<!-- Card 1 -->
+<article class="note-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-space-md shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] hover:shadow-[0_2px_6px_rgba(26,28,29,0.08),0_8px_20px_rgba(26,28,29,0.06)] transition-all duration-200 cursor-pointer active:scale-[0.99]" data-category="meetings">
+<div class="flex items-start gap-space-md">
+<div class="w-10 h-10 rounded-full bg-surface flex items-center justify-center shrink-0 text-primary border border-surface-container-high">
+<span class="material-symbols-outlined" data-icon="graphic_eq" style="font-size: 20px;">graphic_eq</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-start justify-between gap-2">
+<h3 class="text-title-md font-title-md text-on-surface truncate">Product Strategy Meeting</h3>
+<button aria-label="Play recording" class="w-8 h-8 -mt-1 -mr-1 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0 transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="play_arrow" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<div class="flex items-center gap-2.5 mt-1 text-label-md font-label-md text-secondary">
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="calendar_today" style="font-size: 14px;">calendar_today</span>
+                Jan 21, 2026
+              </span>
+<span>•</span>
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="description" style="font-size: 14px;">description</span>
+                4,250 words
+              </span>
+</div>
+</div>
+</div>
+<div class="h-px bg-surface-container my-3"></div>
+<div class="flex items-center justify-between text-label-md font-label-md text-secondary">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface text-on-surface font-label-sm text-label-sm border border-surface-container-high">
+<span class="material-symbols-outlined text-secondary" data-icon="schedule" style="font-size: 14px;">schedule</span>
+            44:04
+          </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">Meetings</span>
+</div>
+<span class="inline-flex items-center gap-1 text-label-sm font-label-sm text-secondary">
+<span class="material-symbols-outlined" data-icon="cloud_done" style="font-size: 16px;">cloud_done</span>
+Synced
+</span>
+</div>
+</article>
+<!-- Card 2 -->
+<article class="note-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-space-md shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] hover:shadow-[0_2px_6px_rgba(26,28,29,0.08),0_8px_20px_rgba(26,28,29,0.06)] transition-all duration-200 cursor-pointer active:scale-[0.99]" data-category="ideas">
+<div class="flex items-start gap-space-md">
+<div class="w-10 h-10 rounded-full bg-surface flex items-center justify-center shrink-0 text-on-surface border border-surface-container-high">
+<span class="material-symbols-outlined" data-icon="graphic_eq" style="font-size: 20px;">graphic_eq</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-start justify-between gap-2">
+<h3 class="text-title-md font-title-md text-on-surface truncate">What Is An LLM?</h3>
+<button aria-label="Play recording" class="w-8 h-8 -mt-1 -mr-1 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0 transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="play_arrow" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<div class="flex items-center gap-2.5 mt-1 text-label-md font-label-md text-secondary">
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="calendar_today" style="font-size: 14px;">calendar_today</span>
+                Jan 20, 2026
+              </span>
+<span>•</span>
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="description" style="font-size: 14px;">description</span>
+                1,840 words
+              </span>
+</div>
+</div>
+</div>
+<div class="h-px bg-surface-container my-3"></div>
+<div class="flex items-center justify-between text-label-md font-label-md text-secondary">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface text-on-surface font-label-sm text-label-sm border border-surface-container-high">
+<span class="material-symbols-outlined text-secondary" data-icon="schedule" style="font-size: 14px;">schedule</span>
+            18:22
+          </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">Ideas</span>
+</div>
+<span class="inline-flex items-center gap-1 text-label-sm font-label-sm text-secondary">
+<span class="material-symbols-outlined" data-icon="cloud_done" style="font-size: 16px;">cloud_done</span>
+Synced
+</span>
+</div>
+</article>
+<!-- Card 3 -->
+<article class="note-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-space-md shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] hover:shadow-[0_2px_6px_rgba(26,28,29,0.08),0_8px_20px_rgba(26,28,29,0.06)] transition-all duration-200 cursor-pointer active:scale-[0.99]" data-category="meetings">
+<div class="flex items-start gap-space-md">
+<div class="w-10 h-10 rounded-full bg-surface flex items-center justify-center shrink-0 text-on-surface border border-surface-container-high">
+<span class="material-symbols-outlined" data-icon="graphic_eq" style="font-size: 20px;">graphic_eq</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-start justify-between gap-2">
+<h3 class="text-title-md font-title-md text-on-surface truncate">Client Call — Rinnai QI Review</h3>
+<button aria-label="Play recording" class="w-8 h-8 -mt-1 -mr-1 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0 transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="play_arrow" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<div class="flex items-center gap-2.5 mt-1 text-label-md font-label-md text-secondary">
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="calendar_today" style="font-size: 14px;">calendar_today</span>
+                Jan 20, 2026
+              </span>
+<span>•</span>
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="description" style="font-size: 14px;">description</span>
+                2,150 words
+              </span>
+</div>
+</div>
+</div>
+<div class="h-px bg-surface-container my-3"></div>
+<div class="flex items-center justify-between text-label-md font-label-md text-secondary">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface text-on-surface font-label-sm text-label-sm border border-surface-container-high">
+<span class="material-symbols-outlined text-secondary" data-icon="schedule" style="font-size: 14px;">schedule</span>
+            32:54
+          </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm">Meetings</span>
+</div>
+<span class="inline-flex items-center gap-1 text-label-sm font-label-sm text-secondary">
+<span class="material-symbols-outlined" data-icon="cloud_done" style="font-size: 16px;">cloud_done</span>
+Synced
+</span>
+</div>
+</article>
+<!-- Card 4 -->
+<article class="note-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-space-md shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] hover:shadow-[0_2px_6px_rgba(26,28,29,0.08),0_8px_20px_rgba(26,28,29,0.06)] transition-all duration-200 cursor-pointer active:scale-[0.99]" data-category="tasks">
+<div class="flex items-start gap-space-md">
+<div class="w-10 h-10 rounded-full bg-surface flex items-center justify-center shrink-0 text-on-surface border border-surface-container-high">
+<span class="material-symbols-outlined" data-icon="graphic_eq" style="font-size: 20px;">graphic_eq</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-start justify-between gap-2">
+<h3 class="text-title-md font-title-md text-on-surface truncate">Team Standup Notes</h3>
+<button aria-label="Play recording" class="w-8 h-8 -mt-1 -mr-1 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0 transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="play_arrow" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<div class="flex items-center gap-2.5 mt-1 text-label-md font-label-md text-secondary">
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="calendar_today" style="font-size: 14px;">calendar_today</span>
+                Jan 19, 2026
+              </span>
+<span>•</span>
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="description" style="font-size: 14px;">description</span>
+                892 words
+              </span>
+</div>
+</div>
+</div>
+<div class="h-px bg-surface-container my-3"></div>
+<div class="flex items-center justify-between text-label-md font-label-md text-secondary">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface text-on-surface font-label-sm text-label-sm border border-surface-container-high">
+<span class="material-symbols-outlined text-secondary" data-icon="schedule" style="font-size: 14px;">schedule</span>
+            12:14
+          </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">Tasks</span>
+</div>
+<span class="inline-flex items-center gap-1 text-label-sm font-label-sm text-secondary">
+<span class="material-symbols-outlined" data-icon="cloud_done" style="font-size: 16px;">cloud_done</span>
+Synced
+</span>
+</div>
+</article>
+<!-- Card 5 (Processing Item with Subtle Circular Progress Ring) -->
+<article class="note-card bg-surface-container-lowest border border-surface-container-high rounded-xl p-space-md shadow-[0_1px_2px_rgba(26,28,29,0.06),0_4px_12px_rgba(26,28,29,0.04)] hover:shadow-[0_2px_6px_rgba(26,28,29,0.08),0_8px_20px_rgba(26,28,29,0.06)] transition-all duration-200 cursor-pointer active:scale-[0.99]" data-category="personal">
+<div class="flex items-start gap-space-md">
+<div class="w-10 h-10 rounded-full bg-surface flex items-center justify-center shrink-0 text-on-surface border border-surface-container-high">
+<span class="material-symbols-outlined" data-icon="graphic_eq" style="font-size: 20px;">graphic_eq</span>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-start justify-between gap-2">
+<h3 class="text-title-md font-title-md text-on-surface truncate">Investor Pitch Practice</h3>
+<button aria-label="Play recording" class="w-8 h-8 -mt-1 -mr-1 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface shrink-0 transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="play_arrow" style="font-size: 18px;">play_arrow</span>
+</button>
+</div>
+<div class="flex items-center gap-2.5 mt-1 text-label-md font-label-md text-secondary">
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="calendar_today" style="font-size: 14px;">calendar_today</span>
+                Jan 18, 2026
+              </span>
+<span>•</span>
+<span class="inline-flex items-center gap-1">
+<span class="material-symbols-outlined" data-icon="description" style="font-size: 14px;">description</span>
+                3,214 words
+              </span>
+</div>
+</div>
+</div>
+<div class="h-px bg-surface-container my-3"></div>
+<div class="flex items-center justify-between text-label-md font-label-md text-secondary">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface text-on-surface font-label-sm text-label-sm border border-surface-container-high">
+<span class="material-symbols-outlined text-secondary" data-icon="schedule" style="font-size: 14px;">schedule</span>
+            24:58
+          </span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm">Personal</span>
+</div>
+<div class="flex items-center gap-1.5" title="Transcribing audio...">
+<span class="text-label-sm font-label-sm text-secondary">Processing</span>
+<span class="w-4 h-4 rounded-full border-2 border-surface-variant border-t-primary-container animate-spin-slow inline-block"></span>
+</div>
+</div>
+</article>
+</div>
+</main>
+<!-- Floating Coral-Orange Record Button -->
+<button aria-label="Start new recording" class="fixed bottom-24 right-5 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-primary-container text-on-primary shadow-[0_4px_10px_rgba(176,47,0,0.28),0_10px_24px_rgba(255,90,38,0.30)] hover:brightness-105 active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="mic" style="font-variation-settings: &#39;FILL&#39; 1; font-size: 24px;">mic</span>
+</button>
+<!-- BottomNavBar (5-tab Floating Pill Dock, Home active with outline icon) -->
+<nav aria-label="Bottom Navigation" class="fixed bottom-0 left-0 w-full z-50 flex justify-center items-center pt-6 pb-4 bg-gradient-to-t from-surface via-surface/85 to-surface/0 pointer-events-none">
+<div class="pointer-events-auto bg-surface-container-lowest shadow-[0_4px_12px_rgba(26,28,29,0.08),0_12px_28px_rgba(26,28,29,0.10)] px-2 py-2 flex items-center gap-2 rounded-full border border-surface-container-high">
+<button aria-current="page" aria-label="Home" class="flex flex-col items-center justify-center text-on-surface px-3 py-1.5 rounded-full hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-[10px] font-semibold leading-none mt-0.5">Home</span>
+</button>
+<button aria-label="Study AI" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="school">school</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Study AI</span>
+</button>
+<button aria-label="Record" class="flex flex-col items-center justify-center bg-on-surface text-surface-container-lowest shadow-[0_2px_6px_rgba(26,28,29,0.18)] rounded-full px-5 py-1.5 active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="mic">mic</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Record</span>
+</button>
+<button aria-label="Favorites" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="favorite">favorite</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Favorites</span>
+</button>
+<button aria-label="Settings" class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-[10px] font-medium leading-none mt-0.5">Settings</span>
+</button>
+</div>
+</nav>
+<script>
+    const searchToggleBtn = document.getElementById('searchToggleBtn');
+    const searchBarContainer = document.getElementById('searchBarContainer');
+    const searchInput = document.getElementById('searchInput');
+    const noteCards = document.querySelectorAll('.note-card');
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const recordingCount = document.getElementById('recordingCount');
+    let activeFilter = 'all';
+
+    function applyFilters() {
+      const query = searchInput.value.toLowerCase().trim();
+      let visible = 0;
+      noteCards.forEach(card => {
+        const title = card.querySelector('h3').textContent.toLowerCase();
+        const category = card.dataset.category;
+        const matchesQuery = title.includes(query);
+        const matchesFilter = activeFilter === 'all' || category === activeFilter;
+        if (matchesQuery && matchesFilter) {
+          card.classList.remove('hidden');
+          visible++;
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+      recordingCount.textContent = `${visible} ${visible === 1 ? 'recording' : 'recordings'}`;
+    }
+
+    searchToggleBtn.addEventListener('click', () => {
+      searchBarContainer.classList.toggle('hidden');
+      if (!searchBarContainer.classList.contains('hidden')) {
+        searchInput.focus();
+      } else {
+        searchInput.value = '';
+        applyFilters();
+      }
+    });
+
+    searchInput.addEventListener('input', applyFilters);
+
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        activeFilter = chip.dataset.filter;
+        filterChips.forEach(c => {
+          if (c === chip) {
+            c.className = 'filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-primary-container text-on-primary font-label-md text-label-md shadow-[0_2px_6px_rgba(176,47,0,0.22),0_4px_12px_rgba(255,90,38,0.24)] active:scale-95 transition-all duration-200';
+          } else {
+            c.className = 'filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container-lowest border border-surface-container-high shadow-[0_1px_2px_rgba(26,28,29,0.05)] text-on-surface font-label-md text-label-md hover:bg-surface-container active:scale-95 transition-all duration-200';
+          }
+        });
+        applyFilters();
+      });
+    });
+  </script>
+</body></html>
