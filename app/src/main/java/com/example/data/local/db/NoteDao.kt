@@ -15,29 +15,29 @@ interface NoteDao {
     // device can never see each other's notes.
     // ---------------------------------------------------------------------
 
-    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND userId = :userId ORDER BY timestamp DESC")
+    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND (userId = :userId OR userId = '' OR userId IS NULL) ORDER BY timestamp DESC")
     fun getAllNotesForUser(userId: String): Flow<List<NoteEntity>>
 
-    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND isFavorite = 1 AND userId = :userId ORDER BY timestamp DESC")
+    @Query("SELECT * FROM notes WHERE isDeleted = 0 AND isFavorite = 1 AND (userId = :userId OR userId = '' OR userId IS NULL) ORDER BY timestamp DESC")
     fun getFavoriteNotesForUser(userId: String): Flow<List<NoteEntity>>
 
-    @Query("SELECT COUNT(*) FROM notes WHERE userId = :userId")
+    @Query("SELECT COUNT(*) FROM notes WHERE (userId = :userId OR userId = '' OR userId IS NULL)")
     suspend fun getTotalNotesCountForUser(userId: String): Int
 
-    @Query("SELECT * FROM notes WHERE id = :id AND userId = :userId")
+    @Query("SELECT * FROM notes WHERE id = :id AND (userId = :userId OR userId = '' OR userId IS NULL)")
     fun getNoteByIdForUser(id: String, userId: String): Flow<NoteEntity?>
 
-    @Query("SELECT * FROM notes WHERE id = :id AND userId = :userId")
+    @Query("SELECT * FROM notes WHERE id = :id AND (userId = :userId OR userId = '' OR userId IS NULL)")
     suspend fun getNoteByIdSyncForUser(id: String, userId: String): NoteEntity?
 
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun getNoteByIdSync(id: String): NoteEntity?
 
-    @Query("SELECT * FROM notes WHERE category = :category AND isDeleted = 0 AND userId = :userId ORDER BY timestamp DESC")
+    @Query("SELECT * FROM notes WHERE category = :category AND isDeleted = 0 AND (userId = :userId OR userId = '' OR userId IS NULL) ORDER BY timestamp DESC")
     fun getNotesByCategoryForUser(category: String, userId: String): Flow<List<NoteEntity>>
 
     @Query(
-        "SELECT * FROM notes WHERE isDeleted = 0 AND userId = :userId AND " +
+        "SELECT * FROM notes WHERE isDeleted = 0 AND (userId = :userId OR userId = '' OR userId IS NULL) AND " +
             "(title LIKE '%' || :query || '%' OR transcript LIKE '%' || :query || '%' OR summary LIKE '%' || :query || '%') " +
             "ORDER BY timestamp DESC"
     )
@@ -65,10 +65,10 @@ interface NoteDao {
     @Query("UPDATE notes SET isDeleted = 0, deletedAt = 0, syncState = 'PENDING_UPLOAD', updatedAt = :updatedAt WHERE id = :id")
     suspend fun restoreFromTrash(id: String, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("SELECT * FROM notes WHERE isDeleted = 1 AND syncState != 'PENDING_DELETE' AND userId = :userId ORDER BY deletedAt DESC")
+    @Query("SELECT * FROM notes WHERE isDeleted = 1 AND syncState != 'PENDING_DELETE' AND (userId = :userId OR userId = '' OR userId IS NULL) ORDER BY deletedAt DESC")
     fun getDeletedNotesForUser(userId: String): Flow<List<NoteEntity>>
 
-    @Query("SELECT COUNT(*) FROM notes WHERE isDeleted = 1 AND syncState != 'PENDING_DELETE' AND userId = :userId")
+    @Query("SELECT COUNT(*) FROM notes WHERE isDeleted = 1 AND syncState != 'PENDING_DELETE' AND (userId = :userId OR userId = '' OR userId IS NULL)")
     fun getDeletedNotesCountForUser(userId: String): Flow<Int>
 
     @Query("DELETE FROM notes WHERE id = :id")

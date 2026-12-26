@@ -1169,7 +1169,7 @@ class GeminiAiClient(private val context: Context? = null) {
     }
 
     suspend fun translateText(text: String, targetLanguage: String): String {
-        require(targetLanguage in setOf("en", "am", "om")) {
+        require(targetLanguage in setOf("en", "am", "om", "es", "fr", "de", "it", "zh", "ar")) {
             "Unsupported translation language: $targetLanguage"
         }
         val source = text.trim()
@@ -1180,6 +1180,12 @@ class GeminiAiClient(private val context: Context? = null) {
         val targetName = when (targetLanguage) {
             "am" -> "Amharic using authentic Ethiopic / Ge'ez Fidel script (አማርኛ)"
             "om" -> "Afaan Oromo using standard Qubee Latin script"
+            "es" -> "Spanish"
+            "fr" -> "French"
+            "de" -> "German"
+            "it" -> "Italian"
+            "zh" -> "Chinese"
+            "ar" -> "Arabic"
             else -> "English"
         }
         val request = GeminiRequest(

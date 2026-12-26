@@ -11,12 +11,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.isActive
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,7 @@ fun NoteDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val note = uiState.note
     var selectedTab by remember { mutableStateOf(0) } // 0: Summary, 1: Transcript, 2: Action Items
+    var isTranscriptExpanded by rememberSaveable { mutableStateOf(false) }
     var playbackSpeed by remember { mutableStateOf("1.0x") }
     val speeds = listOf("1.0x", "1.25x", "1.5x", "2.0x")
     var speedIndex by remember { mutableStateOf(0) }
@@ -162,7 +165,7 @@ fun NoteDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .offset(y = (-28.dp)),
+                            .offset(y = (-92.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Button(
@@ -256,25 +259,15 @@ fun NoteDetailScreen(
                             }
 
                             // Waveform Scrubber
-                            Row(
+                            AudioPlaybackWaveform(
+                                isPlaying = uiState.playerState.isPlaying,
+                                currentPositionMs = uiState.playerState.currentPositionMs,
+                                durationMs = uiState.playerState.durationMs,
+                                onSeek = viewModel::seekTo,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(36.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val barHeights = listOf(12, 20, 28, 16, 32, 24, 16, 28, 36, 20, 12, 24, 32, 16, 24, 32, 20, 12, 28, 16, 24, 32, 20, 12, 16, 24, 16, 12)
-                                barHeights.forEachIndexed { idx, h ->
-                                    val active = idx < 14
-                                    Box(
-                                        modifier = Modifier
-                                            .width(3.dp)
-                                            .height(h.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(if (active) WavelogsAccentOrange else StitchSurfaceVariant)
-                                    )
-                                }
-                            }
+                                    .height(36.dp)
+                            )
                         }
 
                         Row(
@@ -524,7 +517,9 @@ fun NoteDetailScreen(
                     // Transcript Tab
                     item {
                         Card(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isTranscriptExpanded = !isTranscriptExpanded },
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = StitchSurface),
                             border = BorderStroke(1.dp, StitchCardOutline)
@@ -532,15 +527,28 @@ fun NoteDetailScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { isTranscriptExpanded = !isTranscriptExpanded }
                                     .padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Text(
-                                    text = "Transcript Timeline",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = StitchTextPrimary
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Transcript Timeline",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StitchTextPrimary
+                                    )
+                                    Text(
+                                        text = if (isTranscriptExpanded) "Tap to collapse" else "Tap to show all",
+                                        fontSize = 12.sp,
+                                        color = WavelogsAccentOrange,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
 
                                 val transcript = note?.transcript?.ifBlank {
                                     "So when people ask what an LLM actually is, the simplest way to frame it is a statistical engine for language that has learned structure, nuance, and reasoning patterns from billions of documents.\n\nThe breakthrough came with the transformer architecture. Instead of reading word by word, self-attention lets the model weigh relationships between every token in a passage simultaneously."
@@ -550,7 +558,9 @@ fun NoteDetailScreen(
                                     text = transcript,
                                     fontSize = 14.sp,
                                     color = StitchTextSecondary,
-                                    lineHeight = 22.sp
+                                    lineHeight = 22.sp,
+                                    maxLines = if (isTranscriptExpanded) Int.MAX_VALUE else 3,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -612,8 +622,70 @@ fun NoteDetailScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(150.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun AudioPlaybackWaveform(
+    isPlaying: Boolean,
+    currentPositionMs: Long,
+    durationMs: Long,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val barHeights = remember {
+        listOf(12, 20, 28, 16, 32, 24, 16, 28, 36, 20, 12, 24, 32, 16, 24, 32, 20, 12, 28, 16, 24, 32, 20, 12, 16, 24, 16, 12)
+    }
+
+    var wavePhase by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            val startTime = System.currentTimeMillis()
+            val initialPhase = wavePhase
+            while (isActive) {
+                withFrameNanos {
+                    val elapsed = (System.currentTimeMillis() - startTime) / 1000f
+                    wavePhase = initialPhase + elapsed * 6f
+                }
+            }
+        }
+    }
+
+    val progressFraction = if (durationMs > 0) {
+        (currentPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val activeIndex = (progressFraction * barHeights.size).toInt()
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        barHeights.forEachIndexed { idx, baseHeight ->
+            val active = idx <= activeIndex
+
+            val dynamicHeight = if (isPlaying) {
+                val waveOffset = kotlin.math.sin(wavePhase + idx * 0.55f) * 6f
+                (baseHeight + waveOffset).coerceIn(6f, 38f)
+            } else {
+                baseHeight.toFloat()
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(dynamicHeight.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (active) WavelogsAccentOrange else StitchSurfaceVariant)
+                    .clickable {
+                        val progress = idx.toFloat() / barHeights.size
+                        onSeek(progress)
+                    }
+            )
         }
     }
 }

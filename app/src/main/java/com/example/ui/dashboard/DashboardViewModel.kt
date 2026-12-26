@@ -419,4 +419,12 @@ class DashboardViewModel(
             repository.setNoteLocked(noteId, !note.isLocked)
         }
     }
+
+    fun renameNote(noteId: String, newTitle: String) {
+        viewModelScope.launch {
+            val note = repository.getNoteByIdSync(noteId) ?: return@launch
+            val updated = note.copy(title = newTitle.trim().ifBlank { note.title })
+            repository.saveNote(updated)
+        }
+    }
 }

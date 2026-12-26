@@ -304,8 +304,8 @@ fun EchoNotesApp(
             RecorderScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToDetail = { noteId ->
-                    navController.navigate(Screen.NoteDetail.createRoute(noteId)) {
+                onNavigateToDetail = { _ ->
+                    navController.navigate(Screen.Dashboard.route) {
                         popUpTo(Screen.Recorder.route) { inclusive = true }
                     }
                 },

@@ -189,7 +189,7 @@ fun AuthDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.AccountCircle,
+                                        imageVector = Icons.Default.GraphicEq,
                                         contentDescription = null,
                                         tint = WavelogsAccentOrange,
                                         modifier = Modifier.size(36.dp)

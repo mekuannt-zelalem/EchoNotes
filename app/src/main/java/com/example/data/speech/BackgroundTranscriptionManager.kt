@@ -434,9 +434,11 @@ object BackgroundTranscriptionManager {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Transcription & AI Processing",
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Notifies when background speech-to-text and AI summaries complete"
+                setSound(null, null)
+                enableVibration(false)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             manager?.createNotificationChannel(channel)
@@ -453,7 +455,8 @@ object BackgroundTranscriptionManager {
                 .setContentTitle(title)
                 .setContentText(content)
                 .setAutoCancel(true)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
                 .build()
 
             val notificationId = NOTIFICATION_ID_BASE + (noteId.hashCode() and 0x7FFF)

@@ -305,9 +305,9 @@ internal object PcmSpeechActivityDetector {
     private const val FRAME_DURATION_MS = 20
     private const val SAMPLE_RATE = 16_000
     private const val FRAME_SAMPLES = SAMPLE_RATE * FRAME_DURATION_MS / 1_000
-    private const val RMS_THRESHOLD = 0.012
-    private const val PEAK_THRESHOLD = 0.025
-    private const val REQUIRED_ACTIVE_FRAMES = 3
+    private const val RMS_THRESHOLD = 0.0008
+    private const val PEAK_THRESHOLD = 0.002
+    private const val REQUIRED_ACTIVE_FRAMES = 1
 
     fun containsSpeechLikeActivity(pcmData: ByteArray): Boolean {
         val totalSamples = pcmData.size / BYTES_PER_SAMPLE

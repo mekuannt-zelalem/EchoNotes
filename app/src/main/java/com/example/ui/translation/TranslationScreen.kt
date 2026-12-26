@@ -57,7 +57,13 @@ fun TranslationScreen(
             "English" -> "en"
             "Spanish" -> "es"
             "French" -> "fr"
-            else -> "am"
+            else -> "en"
+        }
+        if (!aiClient.isApiKeyConfigured()) {
+            val err = "Add a Gemini API key in Settings to use translation."
+            translationError = err
+            Toast.makeText(context, err, Toast.LENGTH_LONG).show()
+            return
         }
         isTranslating = true
         translationError = null
@@ -65,7 +71,9 @@ fun TranslationScreen(
             try {
                 translatedText = aiClient.translateText(sourceText, targetCode)
             } catch (e: Exception) {
-                translationError = e.message ?: "Translation failed."
+                val err = e.message ?: "Translation failed."
+                translationError = err
+                Toast.makeText(context, err, Toast.LENGTH_LONG).show()
             } finally {
                 isTranslating = false
             }
@@ -73,6 +81,10 @@ fun TranslationScreen(
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .imePadding(),
         topBar = {
             Surface(
                 modifier = Modifier
@@ -140,7 +152,7 @@ fun TranslationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
-                        .offset(y = (-24.dp)),
+                        .offset(y = (-92.dp)),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Button(
@@ -484,7 +496,7 @@ fun TranslationScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(160.dp))
             }
         }
     }

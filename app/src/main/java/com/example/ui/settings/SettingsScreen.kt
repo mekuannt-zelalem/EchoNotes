@@ -397,7 +397,7 @@ private fun AccountAndUsageSection(
 
             // Connected Account Row
             SettingsRowItem(
-                icon = Icons.Default.AccountCircle,
+                icon = Icons.Default.GraphicEq,
                 title = currentUserEmail ?: "lealemsisay85@gmail.com",
                 subtitle = "Connected",
                 rightContent = {

@@ -59,12 +59,60 @@ fun DashboardScreen(
 
     var selectedNoteIds by remember { mutableStateOf(emptySet<String>()) }
     var actionNote by remember { mutableStateOf<Note?>(null) }
+    var renamingNote by remember { mutableStateOf<Note?>(null) }
     val isSelectionMode = selectedNoteIds.isNotEmpty()
 
     if (showAuthDialog) {
         AuthDialog(
             viewModel = authViewModel,
             onDismiss = { showAuthDialog = false }
+        )
+    }
+
+    if (renamingNote != null) {
+        val note = renamingNote!!
+        var textValue by remember(note.id) { mutableStateOf(note.title) }
+        AlertDialog(
+            onDismissRequest = { renamingNote = null },
+            containerColor = StitchSurface,
+            title = {
+                Text("Rename Recording", color = StitchTextPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                OutlinedTextField(
+                    value = textValue,
+                    onValueChange = { textValue = it },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = WavelogsAccentOrange,
+                        unfocusedBorderColor = StitchCardOutline,
+                        focusedTextColor = StitchTextPrimary,
+                        unfocusedTextColor = StitchTextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val newTitle = textValue.trim()
+                        renamingNote = null
+                        if (newTitle.isNotBlank()) {
+                            viewModel.renameNote(note.id, newTitle)
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Recording renamed")
+                            }
+                        }
+                    }
+                ) {
+                    Text("Save", color = WavelogsAccentOrange, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingNote = null }) {
+                    Text("Cancel", color = StitchTextSecondary)
+                }
+            }
         )
     }
 
@@ -91,6 +139,49 @@ fun DashboardScreen(
                 )
 
                 HorizontalDivider(color = StitchCardOutline)
+
+                // Rename Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            renamingNote = n
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Rename Recording",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextPrimary
+                        )
+                        Text(
+                            text = "Change the title of this voice note",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
 
                 // Share Option
                 Row(
@@ -414,9 +505,9 @@ fun DashboardScreen(
                                         .border(1.dp, StitchCardOutline, CircleShape)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.AccountCircle,
+                                        imageVector = Icons.Default.GraphicEq,
                                         contentDescription = "Account",
-                                        tint = StitchTextPrimary,
+                                        tint = WavelogsAccentOrange,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -497,7 +588,7 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .offset(y = (-28.dp)),
+                            .offset(y = (-92.dp)),
                         contentAlignment = Alignment.TopEnd
                     ) {
                         FloatingActionButton(
@@ -644,6 +735,10 @@ fun DashboardScreen(
                         }
                     )
                 }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(140.dp))
             }
         }
     }

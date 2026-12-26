@@ -66,7 +66,7 @@ data class RecorderUiState(
     val durationSeconds: Long = 0L,
     val countdownSeconds: Int = 0,
     val countdownRemaining: Int = 0,
-    val transcriptionMode: TranscriptionMode = TranscriptionMode.ACCURATE_STT,
+    val transcriptionMode: TranscriptionMode = TranscriptionMode.LIVE_STREAMING,
     val liveTranscript: String = "",
     val partialTranscript: String = "",
     val currentCaption: String = "",
@@ -81,7 +81,8 @@ data class RecorderUiState(
     val translationLanguage: String = "en",
     val translatedTranscript: String = "",
     val translatedPartialTranscript: String = "",
-    val pendingRecording: PendingRecording? = null
+    val pendingRecording: PendingRecording? = null,
+    val savingProgress: Int = 0
 ) {
     val formattedDuration: String
         get() {
@@ -866,7 +867,8 @@ class RecorderViewModel(
             _uiState.value = _uiState.value.copy(statusMessage = "Could not access microphone.")
             return
         }
-        beginRecordingUi("Recording high-fidelity audio...")
+        liveSpeechRecognizer.startListening(subtitleLanguage)
+        beginRecordingUi("Recording high-fidelity audio with live captions...")
     }
 
     private fun startLiveAudioCapture(deepgram: DeepgramLiveTranscriber? = null): Boolean {
@@ -1160,10 +1162,12 @@ class RecorderViewModel(
             _uiState.value.liveCaptionProvider == "android"
         _uiState.value = _uiState.value.copy(
             state = RecordingState.PROCESSING,
-            statusMessage = "Saving recording..."
+            savingProgress = 0,
+            statusMessage = "Saving recording (0%)..."
         )
 
         viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(savingProgress = 20, statusMessage = "Stopping audio capture (20%)...")
             val nativeTranscript = if (usingNativeLiveSpeech) {
                 liveSpeechRecognizer.stopListening()
             } else {
@@ -1187,6 +1191,7 @@ class RecorderViewModel(
                 audioRecorder.stopRecording()
             }
 
+            _uiState.value = _uiState.value.copy(savingProgress = 45, statusMessage = "Processing transcript (45%)...")
             val finalLiveTranscript = if (usingCloudLiveCapture) {
                 cloudTranscriptBuilder.toString().trim()
             } else {
@@ -1201,6 +1206,7 @@ class RecorderViewModel(
                 "$category Voice Note"
             }
 
+            _uiState.value = _uiState.value.copy(savingProgress = 70, statusMessage = "Saving note to database (70%)...")
             // Save initial note entity immediately so audio player and note detail view open without delay
             val initialNote = Note(
                 id = noteId,
@@ -1220,6 +1226,7 @@ class RecorderViewModel(
             noteRepository.saveNote(initialNote)
             recordingRecovery.clear()
 
+            _uiState.value = _uiState.value.copy(savingProgress = 90, statusMessage = "Finalizing transcription (90%)...")
             // Kick off background speech-to-text transcription and AI executive summary
             com.example.data.speech.BackgroundTranscriptionManager.startBackgroundTranscription(
                 context = context,
@@ -1236,6 +1243,7 @@ class RecorderViewModel(
 
             _uiState.value = _uiState.value.copy(
                 state = RecordingState.IDLE,
+                savingProgress = 100,
                 completedNoteId = noteId,
                 statusMessage = "Ready"
             )

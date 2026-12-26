@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import kotlinx.coroutines.isActive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
@@ -456,10 +457,13 @@ fun RecorderScreen(
                         }
 
                         Text(
-                            text = if (uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING) {
-                                uiState.currentCaption.ifBlank { "Listening for live captions and speech..." }
-                            } else {
-                                "Multi-pass acoustic model buffers audio locally for maximum punctuation and speaker accuracy."
+                            text = when {
+                                uiState.currentCaption.isNotBlank() -> uiState.currentCaption
+                                uiState.liveTranscript.isNotBlank() -> uiState.liveTranscript
+                                uiState.partialTranscript.isNotBlank() -> uiState.partialTranscript
+                                uiState.state == RecordingState.RECORDING -> "Listening for live captions and speech..."
+                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING -> "Listening for live captions and speech..."
+                                else -> "Multi-pass acoustic model buffers audio locally for maximum punctuation and speaker accuracy."
                             },
                             fontSize = 14.sp,
                             color = StitchTextPrimary,
@@ -508,6 +512,45 @@ fun RecorderScreen(
                     color = StitchTextSecondary
                 )
 
+                if (uiState.state == RecordingState.PROCESSING) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { uiState.savingProgress / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = WavelogsAccentOrange,
+                            trackColor = StitchSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = uiState.statusMessage.ifBlank { "Saving voice note..." },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = StitchTextSecondary
+                            )
+                            Text(
+                                text = "${uiState.savingProgress}%",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WavelogsAccentOrange
+                            )
+                        }
+                    }
+                }
+
                 if (uiState.state == RecordingState.RECORDING || uiState.state == RecordingState.PAUSED) {
                     Spacer(modifier = Modifier.height(14.dp))
                     Button(
@@ -547,16 +590,20 @@ private fun StitchSineWaveform(
     isPaused: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "sineWave")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 2f * Math.PI.toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "phase"
-    )
+    var phase by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isRecording, isPaused) {
+        if (isRecording && !isPaused) {
+            val startTime = System.currentTimeMillis()
+            val initialPhase = phase
+            while (isActive) {
+                withFrameNanos {
+                    val elapsed = (System.currentTimeMillis() - startTime) / 1000f
+                    phase = (initialPhase + elapsed * 5.2f) % (2f * Math.PI.toFloat())
+                }
+            }
+        }
+    }
 
     Canvas(modifier = modifier) {
         val width = size.width
