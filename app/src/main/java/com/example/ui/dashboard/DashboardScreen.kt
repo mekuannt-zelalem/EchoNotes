@@ -7,7 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.comphttps://github.com/mekuannt-zelalem/EchoNotes/pull/15/conflict?name=app%252Fsrc%252Fmain%252Fjava%252Fcom%252Fexample%252Fui%252Fdashboard%252FDashboardScreen.kt&ancestor_oid=ac4f1d6b5eeb4b31eeb368ca08eafe4f5a084c05&base_oid=3fa69d0d0de8fd54190be0b199dc15e0ef50866c&head_oid=a3a93cae6008b9fa3c721434824e3115e4c95d45ose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -780,27 +780,6 @@ private fun NoteCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // Left Audio Icon Badge
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(WavelogsAccentOrange.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Mic,
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -833,102 +812,48 @@ private fun NoteCard(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (note.isLocked) "Protected note" else note.title,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
-                            ),
-                            color = StitchTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = formattedDate,
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
-                            )
-                            Text(
-                                text = "•",
-                                fontSize = 12.sp,
-                                color = StitchTextMuted
-                            )
-                            Text(
-                                text = "$wordCount words",
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = note.title.ifBlank { "Untitled Recording" },
-                            fontSize = 16.sp,
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (note.isLocked) "Protected note" else note.title.ifBlank { "Untitled Recording" },
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            color = StitchTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (!isSelectionMode) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(StitchSurfaceVariant)
-                                    .clickable { onClick() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = "Play recording",
-                                    tint = StitchTextPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
+                            fontSize = 16.sp
+                        ),
+                        color = StitchTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = StitchTextSecondary,
-                            modifier = Modifier.size(13.dp)
-                        )
                         Text(
                             text = dateStr,
                             fontSize = 12.sp,
                             color = StitchTextSecondary
                         )
-                        Text(text = "•", fontSize = 12.sp, color = StitchTextSecondary)
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = null,
-                            tint = StitchTextSecondary,
-                            modifier = Modifier.size(13.dp)
+                        Text(
+                            text = "•",
+                            fontSize = 12.sp,
+                            color = StitchTextMuted
                         )
                         Text(
                             text = wordCount,
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                        Text(
+                            text = "•",
+                            fontSize = 12.sp,
+                            color = StitchTextMuted
+                        )
+                        Text(
+                            text = note.formattedDuration,
                             fontSize = 12.sp,
                             color = StitchTextSecondary
                         )
@@ -936,11 +861,13 @@ private fun NoteCard(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(StitchCardOutline)
+            Text(
+                text = note.summary.ifBlank { note.transcript.ifBlank { "No summary available." } },
+                fontSize = 13.sp,
+                color = StitchTextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
             )
 
             Row(
@@ -948,136 +875,36 @@ private fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = StitchSurfaceVariant
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = StitchTextSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = note.formattedDuration,
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary
-                            )
-                        }
-                    }
-                }
-
-                // Top Right Play Button
                 Surface(
-                    shape = CircleShape,
-                    color = StitchSurfaceVariant,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clickable(onClick = onClick)
+                    shape = RoundedCornerShape(16.dp),
+                    color = WavelogsAccentOrange.copy(alpha = 0.15f)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play",
-                            tint = StitchTextPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = WavelogsAccentOrange.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = note.category,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = WavelogsAccentOrange
-                        )
-                    }
+                    Text(
+                        text = note.category,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WavelogsAccentOrange
+                    )
                 }
 
-            // Bottom Row: Duration Badge, Category Pill, Sync Status
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Duration Badge
+                if (!isSelectionMode) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = StitchSurfaceVariant
+                        shape = CircleShape,
+                        color = StitchSurfaceVariant,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clickable(onClick = onClick)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Mic,
-                                contentDescription = null,
-                                tint = StitchTextSecondary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = note.formattedDuration.ifBlank { "00:00" },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = StitchTextPrimary
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Play",
+                                tint = StitchTextPrimary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
-
-                    // Category Pill
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFFF5252).copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = note.category.ifBlank { "Meetings" },
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFFF5252)
-                        )
-                    }
-                }
-
-                // Sync Status / Processing
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (isSynced) StitchGreen else WavelogsAccentOrange)
-                    )
-                    Text(
-                        text = if (isSynced) "Synced" else "Processing",
-                        fontSize = 11.sp,
-                        color = StitchTextSecondary,
-                        fontWeight = FontWeight.Medium
-                    )
                 }
             }
         }
