@@ -1,38 +1,15 @@
 package com.example.ui.splash
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,136 +17,41 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.preferences.AppAnimationMode
-import com.example.ui.theme.LocalPerformanceAppearance
-import com.example.ui.theme.StitchBackground
-import com.example.ui.theme.StitchCyan
-import com.example.ui.theme.StitchCyanContainer
-import com.example.ui.theme.StitchCyanText
-import com.example.ui.theme.StitchPurple
-import com.example.ui.theme.StitchPurpleContainer
-import com.example.ui.theme.StitchPurpleGradientEnd
-import com.example.ui.theme.StitchSurfaceVariant
-import com.example.ui.theme.StitchTextMuted
-import com.example.ui.theme.StitchTextPrimary
-import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
 fun SplashScreen(
     onSplashFinished: () -> Unit
 ) {
-    // 2-second launch delay
+    // 2-second splash screen presentation delay
     LaunchedEffect(Unit) {
         delay(2000)
         onSplashFinished()
     }
 
+    val isDark = ThemeManager.isDarkTheme
     val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
-    val transition = if (animationMode == AppAnimationMode.OFF) {
-        null
-    } else {
-        rememberInfiniteTransition(label = "pulse")
-    }
-    val auraScale = if (transition != null) {
-        val value by transition.animateFloat(
-            initialValue = 0.85f,
-            targetValue = 1.25f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((1400 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "auraScale"
-        )
-        value
-    } else {
-        1f
-    }
-    val auraAlpha = if (transition != null) {
-        val value by transition.animateFloat(
-            initialValue = 0.25f,
-            targetValue = 0.55f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((1400 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "auraAlpha"
-        )
-        value
-    } else {
-        0.35f
-    }
-    val progressAnim = if (transition != null) {
-        val value by transition.animateFloat(
-            initialValue = 0.2f,
-            targetValue = 0.95f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((1800 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "progress"
-        )
-        value
-    } else {
-        0.65f
-    }
-    val wave1 = if (transition != null) {
-        val value by transition.animateFloat(
-            initialValue = 16f,
-            targetValue = 38f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((650 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "wave1"
-        )
-        value
-    } else {
-        27f
-    }
-    val wave2 = if (transition != null) {
-        val value by transition.animateFloat(
-            initialValue = 36f,
-            targetValue = 18f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((800 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "wave2"
-        )
-        value
-    } else {
-        27f
-    }
-    val wave3 = if (transition != null) {
-        val value by transition.animateFloat(
-            initialValue = 22f,
-            targetValue = 42f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((720 * animationMode.durationScale).toInt(), easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "wave3"
-        )
-        value
-    } else {
-        32f
-    }
+
+    val bgColor = if (isDark) Color(0xFF121622) else Color(0xFFF9F9FA)
+    val cardBg = if (isDark) Color(0xFF1A2030) else Color(0xFFFFFFFF)
+    val cardBorder = if (isDark) Color(0xFF2A3347) else Color(0xFFEEEEEF)
+    val primaryOrange = Color(0xFFFF5A26)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(StitchBackground)
+            .background(bgColor)
             .statusBarsPadding()
             .navigationBarsPadding()
             .testTag("splash_screen"),
@@ -178,264 +60,175 @@ fun SplashScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(modifier = Modifier.height(20.dp))
+            // Top Optical Spacer
+            Spacer(modifier = Modifier.height(32.dp))
 
-            // Center Branding Section
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            // Centerpiece: Radial Glow + Tactile App Icon + Brand Typography
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+                contentAlignment = Alignment.Center
             ) {
-                // Pulsing glowing background aura around app emblem
-                Box(
-                    modifier = Modifier.size(160.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (animationMode != AppAnimationMode.OFF) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        StitchPurple.copy(alpha = auraAlpha),
-                                        StitchCyan.copy(alpha = auraAlpha * 0.5f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width / 2, size.height / 2),
-                                    radius = size.width / 2 * auraScale
-                                )
-                            )
-                        }
-                    }
+                // Subtle Coral-Orange Radial Glow (~6% opacity)
+                Canvas(modifier = Modifier.size(256.dp)) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                primaryOrange.copy(alpha = if (isDark) 0.12f else 0.06f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.5f, size.height * 0.35f),
+                            radius = size.width * 0.5f
+                        )
+                    )
+                }
 
-                    // Rounded App Icon Squircle matching Stitch
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    // Tactile App Icon Container
                     Box(
                         modifier = Modifier
-                            .size(100.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        StitchPurple,
-                                        StitchPurpleGradientEnd,
-                                        Color(0xFF2B196C)
-                                    )
-                                )
+                            .size(96.dp)
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(24.dp),
+                                ambientColor = Color(0x11111214),
+                                spotColor = Color(0x11111214)
+                            )
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(cardBg)
+                            .border(
+                                width = 1.dp,
+                                color = cardBorder,
+                                shape = RoundedCornerShape(24.dp)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            // Animated soundwave bars
-                            val heights = listOf(wave1.dp, wave2.dp, wave3.dp)
-                            repeat(3) { index ->
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 2.dp)
-                                        .width(5.dp)
-                                        .height(heights[index])
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(StitchCyan)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Title: "EchoNotes" with "Echo" in white and "Notes" in StitchCyan
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = StitchTextPrimary)) {
-                            append("Echo")
-                        }
-                        withStyle(SpanStyle(color = StitchCyan)) {
-                            append("Notes")
-                        }
-                    },
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "AI Voice Intelligence & Real-Time\nSynthesis",
-                    fontSize = 15.sp,
-                    color = StitchTextSecondary,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    lineHeight = 22.sp
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Badges row: "🎤 Acoustic Sync" & "⚙ Whisper Neural"
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = StitchSurfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCyan.copy(alpha = 0.3f))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Mic,
-                                contentDescription = null,
-                                tint = StitchCyan,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Acoustic Sync",
-                                fontSize = 12.sp,
-                                color = StitchCyanText,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.GraphicEq,
+                            contentDescription = "EchoNotes Logo",
+                            tint = primaryOrange,
+                            modifier = Modifier.size(44.dp)
+                        )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = StitchSurfaceVariant,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, StitchPurple.copy(alpha = 0.3f))
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = null,
-                                tint = StitchPurpleGradientEnd,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Whisper Neural",
-                                fontSize = 12.sp,
-                                color = StitchTextSecondary,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                Spacer(modifier = Modifier.height(48.dp))
-
-                // Animated Progress Bar with Cyan/Purple Gradient
-                Box(
-                    modifier = Modifier
-                        .width(280.dp)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color(0xFF1E2132))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progressAnim)
-                            .height(5.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(StitchPurple, StitchCyan)
-                                )
-                            )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Activity Spinner & Text: "🔄 Warming up Gemini synthesis pipeline..."
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                        color = StitchCyan
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    // Brand Title
                     Text(
-                        text = "Warming up Gemini synthesis pipeline...",
-                        fontSize = 13.sp,
-                        color = StitchTextSecondary
+                        text = "EchoNotes",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) StitchTextPrimary else Color(0xFF1A1C1D),
+                        letterSpacing = (-0.6).sp
+                    )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Subtitle / Tagline
+                    Text(
+                        text = "Voice Intelligence & Real-Time Synthesis",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = if (isDark) StitchTextSecondary else Color(0xFF5F5E61)
                     )
                 }
             }
 
-            // Bottom Footer Section
+            // Bottom Area: Minimal Coral-Orange Loading Indicator & Version Caption
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(bottom = 12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(bottom = 8.dp)
             ) {
-                // Zero retention pill badge
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = StitchSurfaceVariant.copy(alpha = 0.7f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchCyan.copy(alpha = 0.2f))
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Security,
-                            contentDescription = null,
-                            tint = StitchCyan,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Zero retention • 100% On-Device Private",
-                            fontSize = 12.sp,
-                            color = StitchTextPrimary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = buildAnnotatedString {
-                        append("Powered by ")
-                        withStyle(SpanStyle(color = StitchCyan, fontWeight = FontWeight.SemiBold)) {
-                            append("On-Device Whisper")
-                        }
-                        append(" & ")
-                        withStyle(SpanStyle(color = StitchPurpleGradientEnd, fontWeight = FontWeight.SemiBold)) {
-                            append("Gemini 1.5")
-                        }
-                    },
-                    fontSize = 12.sp,
-                    color = StitchTextSecondary
+                PulsingDotsIndicator(
+                    animationMode = animationMode,
+                    dotColor = primaryOrange
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
                 Text(
-                    text = "ECHONOTES V1.2.0 • ANDROID M3",
-                    fontSize = 10.sp,
-                    color = StitchTextMuted,
-                    letterSpacing = 1.sp,
-                    fontWeight = FontWeight.Medium
+                    text = "v1.3.0",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isDark) StitchTextSecondary.copy(alpha = 0.7f) else Color(0xFF5F5E61).copy(alpha = 0.7f)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PulsingDotsIndicator(
+    modifier: Modifier = Modifier,
+    animationMode: AppAnimationMode = AppAnimationMode.NORMAL,
+    dotColor: Color = Color(0xFFFF5A26)
+) {
+    val transition = if (animationMode == AppAnimationMode.OFF) null else rememberInfiniteTransition(label = "dots")
+
+    val dot1Scale = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 0.75f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot1"
+        )
+        value
+    } else 1f
+
+    val dot2Scale = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 0.75f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, delayMillis = 200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot2"
+        )
+        value
+    } else 1f
+
+    val dot3Scale = if (transition != null) {
+        val value by transition.animateFloat(
+            initialValue = 0.75f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, delayMillis = 400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "dot3"
+        )
+        value
+    } else 1f
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(dot1Scale, dot2Scale, dot3Scale).forEach { scale ->
+            val alpha = ((scale - 0.75f) / 0.25f * 0.65f + 0.35f).coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                    }
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
         }
     }
 }

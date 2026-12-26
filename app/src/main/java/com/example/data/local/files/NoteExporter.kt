@@ -421,4 +421,38 @@ object NoteExporter {
         }
         context.startActivity(Intent.createChooser(shareIntent, "Share Note via Text"))
     }
+
+    fun shareMultipleNotes(context: Context, notes: List<Note>) {
+        if (notes.isEmpty()) return
+        if (notes.size == 1) {
+            val note = notes.first()
+            val audioUri = getAudioUri(context, note)
+            if (audioUri != null) {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = audioMimeType(note)
+                    putExtra(Intent.EXTRA_STREAM, audioUri)
+                    putExtra(Intent.EXTRA_SUBJECT, note.title)
+                    putExtra(Intent.EXTRA_TEXT, "${note.title}\n\nSummary:\n${note.summary.ifBlank { note.transcript }}")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(intent, "Share Voice Note"))
+                return
+            } else {
+                shareText(context, note)
+                return
+            }
+        }
+
+        val combinedText = notes.joinToString("\n\n------------------------------\n\n") { note ->
+            val summaryText = note.summary.ifBlank { "No summary available" }
+            val transcriptText = note.transcript.ifBlank { "No transcript available" }
+            "Title: ${note.title.ifBlank { "Untitled Recording" }}\nCategory: ${note.category} | Duration: ${note.formattedDuration}\n\nSummary:\n$summaryText\n\nTranscript:\n$transcriptText"
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Shared ${notes.size} EchoNotes")
+            putExtra(Intent.EXTRA_TEXT, combinedText)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share ${notes.size} Voice Notes"))
+    }
 }

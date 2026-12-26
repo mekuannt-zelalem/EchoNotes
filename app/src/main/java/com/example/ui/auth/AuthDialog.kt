@@ -1,495 +1,808 @@
 package com.example.ui.auth
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.data.local.preferences.AppAnimationMode
-import com.example.ui.theme.LocalPerformanceAppearance
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.*
 
 @Composable
 fun AuthDialog(
     viewModel: AuthViewModel,
     onDismiss: () -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(0) } // 0: Login, 1: Sign Up
+    var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var showRecovery by remember { mutableStateOf(false) }
-    var recoveryEmail by remember { mutableStateOf("") }
-    var showPasswordLink by remember { mutableStateOf(false) }
-    var linkCurrentPassword by remember { mutableStateOf("") }
-    var linkPassword by remember { mutableStateOf("") }
-    var linkPasswordConfirmation by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var rememberMe by remember { mutableStateOf(true) }
+    var termsAccepted by remember { mutableStateOf(true) }
+    var isSignUp by remember { mutableStateOf(false) }
 
     val currentUser by viewModel.currentUser.collectAsState()
     val isLoggedIn = currentUser != null
     val isLoading by viewModel.isLoading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
-    val recoveryState by viewModel.recoveryState.collectAsState()
-    val linkState by viewModel.linkState.collectAsState()
-    val passwordLinkState by viewModel.passwordLinkState.collectAsState()
     val context = LocalContext.current
-    val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
 
-    if (showRecovery) {
-        AlertDialog(
-            onDismissRequest = {
-                showRecovery = false
-                viewModel.resetRecoveryState()
-            },
-            title = { Text("Reset Password") },
-            text = {
-                Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    if (recoveryState.sent) {
-                        Text(
-                            text = "If an account exists for ${recoveryState.email}, a password reset link has been sent. Check your inbox and spam folder.",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Open the link on this device to set a new password.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    } else {
-                        Text(
-                            text = "Enter the email address you registered with. We'll send a reset link if the account exists.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = recoveryEmail,
-                            onValueChange = { recoveryEmail = it },
-                            label = { Text("Email Address") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    }
-
-                    if (recoveryState.error != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = recoveryState.error ?: "",
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    if (recoveryState.isSending) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                if (recoveryState.sent) {
-                    Button(onClick = {
-                        showRecovery = false
-                        viewModel.resetRecoveryState()
-                    }) {
-                        Text("Back to Log In")
-                    }
-                } else {
-                    Button(
-                        enabled = !recoveryState.isSending,
-                        onClick = { viewModel.sendPasswordReset(recoveryEmail) }
-                    ) {
-                        Text("Send Reset Link")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    showRecovery = false
-                    viewModel.resetRecoveryState()
-                }) {
-                    Text("Back")
-                }
-            }
-        )
-        return
+    // Password strength calculation
+    val strengthScore = remember(password) {
+        var score = 0
+        if (password.length >= 6) score++
+        if (password.length >= 10) score++
+        if (password.any { it.isUpperCase() } && password.any { it.isDigit() }) score++
+        if (password.any { !it.isLetterOrDigit() }) score++
+        score.coerceIn(0, 4)
     }
+    val strengthLabels = listOf("8+ chars", "Fair", "Good", "Strong", "Very strong")
+    val strengthLabelText = strengthLabels[strengthScore]
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text(
-                    text = if (isLoggedIn) "Account Information" else "Cloud Sync Account",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                if (!isLoggedIn) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TabRow(selectedTabIndex = selectedTab) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = {
-                                selectedTab = 0
-                                viewModel.clearError()
-                            },
-                            text = { Text("Log In") }
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = {
-                                selectedTab = 1
-                                viewModel.clearError()
-                            },
-                            text = { Text("Sign Up") }
-                        )
-                    }
-                }
-            }
-        },
-        text = {
-            if (isLoggedIn) {
-                Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    Text(
-                        text = "Signed in as:",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Text(
-                        text = currentUser?.email
-                            ?: if (currentUser?.isAnonymous == true) "Guest Account" else "",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-
-                    val providers = currentUser?.providerData
-                        ?.map { it.providerId }
-                        ?.distinct()
-                        .orEmpty()
-                    if (providers.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Sign-in methods: " + providers.joinToString { provider ->
-                                when (provider) {
-                                    "password" -> "Email/Password"
-                                    "google.com" -> "Google"
-                                    else -> provider
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    if ("google.com" !in providers) {
-                        TextButton(onClick = { viewModel.linkGoogleAccount(context) }) {
-                            Text("Link Google account")
-                        }
-                        linkState.error?.let {
-                            Text(
-                                text = it,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        if (linkState.linked) {
-                            Text(
-                                text = "Google account linked.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-
-                    // Password management: add a password to a Google-only account,
-                    // or change the password of an Email/Password account.
-                    if (currentUser?.email != null) {
-                        val hasPassword = "password" in providers
-                        if (!showPasswordLink) {
-                            TextButton(onClick = {
-                                showPasswordLink = true
-                                linkCurrentPassword = ""
-                                linkPassword = ""
-                                linkPasswordConfirmation = ""
-                                viewModel.resetPasswordLinkState()
-                            }) {
-                                Text(
-                                    if (hasPassword) "Change password"
-                                    else "Set a password for email login"
-                                )
-                            }
-                        } else {
-                            if (hasPassword) {
-                                OutlinedTextField(
-                                    value = linkCurrentPassword,
-                                    onValueChange = { linkCurrentPassword = it },
-                                    label = { Text("Current Password") },
-                                    singleLine = true,
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                            }
-                            OutlinedTextField(
-                                value = linkPassword,
-                                onValueChange = { linkPassword = it },
-                                label = { Text("New Password") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = linkPasswordConfirmation,
-                                onValueChange = { linkPasswordConfirmation = it },
-                                label = { Text("Confirm Password") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            passwordLinkState.error?.let {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = it,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            Row {
-                                TextButton(onClick = {
-                                    showPasswordLink = false
-                                    viewModel.resetPasswordLinkState()
-                                }) {
-                                    Text("Cancel")
-                                }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Button(
-                                    enabled = !passwordLinkState.isLoading,
-                                    onClick = {
-                                        if (hasPassword) {
-                                            viewModel.changePassword(
-                                                linkCurrentPassword,
-                                                linkPassword,
-                                                linkPasswordConfirmation
-                                            )
-                                        } else {
-                                            viewModel.linkPassword(
-                                                linkPassword,
-                                                linkPasswordConfirmation
-                                            )
-                                        }
-                                    }
-                                ) {
-                                    Text(if (hasPassword) "Change Password" else "Save Password")
-                                }
-                            }
-                        }
-                        passwordLinkState.successMessage?.let {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Your recordings, transcripts and notes are synchronized to your private Firebase cloud space. Local copies stay on this device.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    if (viewModel.projectId.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Firebase project: ${viewModel.projectId}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    if (!viewModel.isFirebaseConfigured) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = "Firebase is not configured in this build. Add google-services.json to enable cloud sync.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            } else {
-                Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    if (!viewModel.isFirebaseConfigured) {
-                        Text(
-                            text = "Cloud sync is not configured in this build (google-services.json missing). You can keep recording locally.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email Address") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    if (selectedTab == 0) {
-                        TextButton(
-                            onClick = {
-                                recoveryEmail = email
-                                viewModel.resetRecoveryState()
-                                showRecovery = true
-                            },
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Text("Forgot Password?")
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = errorMessage != null,
-                        enter = when (animationMode) {
-                            AppAnimationMode.OFF -> EnterTransition.None
-                            AppAnimationMode.NORMAL ->
-                                fadeIn() + expandVertically()
-                            AppAnimationMode.SMOOTH ->
-                                fadeIn(tween(300)) + expandVertically(tween(300))
-                        },
-                        exit = when (animationMode) {
-                            AppAnimationMode.OFF -> ExitTransition.None
-                            AppAnimationMode.NORMAL ->
-                                fadeOut() + shrinkVertically()
-                            AppAnimationMode.SMOOTH ->
-                                fadeOut(tween(260)) + shrinkVertically(tween(260))
-                        }
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = StitchBackground
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top Brand Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        errorMessage?.let { err ->
-                            Spacer(modifier = Modifier.height(8.dp))
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(StitchSurface)
+                                .border(1.dp, StitchCardOutline, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = StitchTextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF381810)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = null,
+                                    tint = WavelogsAccentOrange,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Text(
-                                text = err,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.testTag("auth_error_message")
+                                text = "EchoNotes",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
                             )
                         }
                     }
 
-                    if (isLoading) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = StitchSurface,
+                        border = BorderStroke(1.dp, StitchCardOutline),
+                        shadowElevation = 1.dp
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(WavelogsAccentOrange)
+                            )
+                            Text(
+                                text = "Cloud & Offline",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = StitchTextSecondary
+                            )
+                        }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Button(
-                        onClick = { viewModel.signInWithGoogle(context) { onDismiss() } },
-                        enabled = !isLoading,
+                if (isLoggedIn) {
+                    // Account Management View when Signed In
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("google_signin_button")
+                            .widthIn(max = 440.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AccountCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Continue with Google")
-                    }
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                            border = BorderStroke(1.dp, StitchCardOutline),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF381810)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.GraphicEq,
+                                        contentDescription = null,
+                                        tint = WavelogsAccentOrange,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
 
-                    if (viewModel.projectId.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Firebase project: ${viewModel.projectId}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (isLoggedIn) {
-                Button(
-                    onClick = {
-                        viewModel.signOut()
-                        onDismiss()
-                    }
-                ) {
-                    Text("Sign Out")
-                }
-            } else {
-                Button(
-                    enabled = !isLoading,
-                    onClick = {
-                        if (selectedTab == 0) {
-                            viewModel.signIn(email, password) { onDismiss() }
-                        } else {
-                            viewModel.signUp(email, password) { onDismiss() }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = "Signed in as",
+                                        fontSize = 12.sp,
+                                        color = StitchTextSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = currentUser?.email ?: currentUser?.displayName ?: "Guest Account",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StitchTextPrimary
+                                    )
+                                }
+
+                                HorizontalDivider(color = StitchCardOutline)
+
+                                Button(
+                                    onClick = {
+                                        viewModel.signOut()
+                                        onDismiss()
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StitchRed,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Sign Out / Change Account",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
+                } else if (isSignUp) {
+                    // Create Account Form View (Dark)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 440.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                            Text(
+                                text = "Create account",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Start recording, transcribing, and studying with AI across all your devices.",
+                                fontSize = 14.sp,
+                                color = StitchTextSecondary,
+                                lineHeight = 20.sp
+                            )
+                        }
+
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                            border = BorderStroke(1.dp, StitchCardOutline)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                // Full Name
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(text = "Full name", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                                    OutlinedTextField(
+                                        value = fullName,
+                                        onValueChange = { fullName = it },
+                                        placeholder = { Text("Alex Rivera", color = StitchTextSecondary.copy(alpha = 0.7f)) },
+                                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(20.dp)) },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = StitchSurfaceVariant,
+                                            unfocusedContainerColor = StitchSurfaceVariant,
+                                            focusedBorderColor = WavelogsAccentOrange,
+                                            unfocusedBorderColor = StitchCardOutline,
+                                            focusedTextColor = StitchTextPrimary,
+                                            unfocusedTextColor = StitchTextPrimary
+                                        )
+                                    )
+                                }
+
+                                // Email
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(text = "Email address", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                                    OutlinedTextField(
+                                        value = email,
+                                        onValueChange = { email = it },
+                                        placeholder = { Text("alex@echonotes.ai", color = StitchTextSecondary.copy(alpha = 0.7f)) },
+                                        leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(20.dp)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = StitchSurfaceVariant,
+                                            unfocusedContainerColor = StitchSurfaceVariant,
+                                            focusedBorderColor = WavelogsAccentOrange,
+                                            unfocusedBorderColor = StitchCardOutline,
+                                            focusedTextColor = StitchTextPrimary,
+                                            unfocusedTextColor = StitchTextPrimary
+                                        )
+                                    )
+                                }
+
+                                // Password + Strength Meter
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(text = "Password", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                                    OutlinedTextField(
+                                        value = password,
+                                        onValueChange = { password = it },
+                                        placeholder = { Text("Minimum 8 characters", color = StitchTextSecondary.copy(alpha = 0.7f)) },
+                                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(20.dp)) },
+                                        trailingIcon = {
+                                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                                Icon(
+                                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = "Toggle password visibility",
+                                                    tint = StitchTextSecondary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        },
+                                        singleLine = true,
+                                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = StitchSurfaceVariant,
+                                            unfocusedContainerColor = StitchSurfaceVariant,
+                                            focusedBorderColor = WavelogsAccentOrange,
+                                            unfocusedBorderColor = StitchCardOutline,
+                                            focusedTextColor = StitchTextPrimary,
+                                            unfocusedTextColor = StitchTextPrimary
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        for (i in 0 until 4) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(4.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
+                                                    .background(if (i < strengthScore) WavelogsAccentOrange else StitchSurfaceVariant)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(text = strengthLabelText, fontSize = 11.sp, color = StitchTextSecondary)
+                                    }
+                                }
+
+                                // Confirm Password
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(text = "Confirm password", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                                    OutlinedTextField(
+                                        value = confirmPassword,
+                                        onValueChange = { confirmPassword = it },
+                                        placeholder = { Text("Re-enter your password", color = StitchTextSecondary.copy(alpha = 0.7f)) },
+                                        leadingIcon = { Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(20.dp)) },
+                                        singleLine = true,
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = StitchSurfaceVariant,
+                                            unfocusedContainerColor = StitchSurfaceVariant,
+                                            focusedBorderColor = WavelogsAccentOrange,
+                                            unfocusedBorderColor = StitchCardOutline,
+                                            focusedTextColor = StitchTextPrimary,
+                                            unfocusedTextColor = StitchTextPrimary
+                                        )
+                                    )
+                                }
+
+                                // Terms Consent
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.clickable { termsAccepted = !termsAccepted }
+                                ) {
+                                    Checkbox(
+                                        checked = termsAccepted,
+                                        onCheckedChange = { termsAccepted = it },
+                                        colors = CheckboxDefaults.colors(checkedColor = WavelogsAccentOrange)
+                                    )
+                                    Text(
+                                        text = "I agree to the Terms of Service and Privacy Policy.",
+                                        fontSize = 12.sp,
+                                        color = StitchTextSecondary,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+
+                                if (errorMessage != null) {
+                                    Text(text = errorMessage.orEmpty(), color = StitchRed, fontSize = 12.sp)
+                                }
+
+                                if (isLoading) {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = WavelogsAccentOrange)
+                                    }
+                                }
+
+                                Button(
+                                    onClick = {
+                                        if (password == confirmPassword) {
+                                            viewModel.signUp(email, password) { onDismiss() }
+                                        }
+                                    },
+                                    enabled = email.isNotBlank() && password.isNotBlank() && password == confirmPassword && termsAccepted && !isLoading,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(26.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = WavelogsAccentOrange,
+                                        contentColor = Color.White
+                                    ),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                                ) {
+                                    Text(text = "Create Account", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        // Divider
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(modifier = Modifier.weight(1f).height(1.dp).background(StitchCardOutline))
+                            Text(text = "or sign up with", fontSize = 12.sp, color = StitchTextSecondary)
+                            Box(modifier = Modifier.weight(1f).height(1.dp).background(StitchCardOutline))
+                        }
+
+                        // Social Sign Up
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clickable { viewModel.signInWithGoogle(context) { onDismiss() } },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                                border = BorderStroke(1.dp, StitchCardOutline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    GoogleBadgeLogo()
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = "Google", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = StitchTextPrimary)
+                                }
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clickable { },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                                border = BorderStroke(1.dp, StitchCardOutline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AppleBadgeLogo()
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = "Apple", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = StitchTextPrimary)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Main Login Form View (Dark)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 440.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Column(modifier = Modifier.padding(bottom = 20.dp)) {
+                            Text(
+                                text = "Welcome back",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Sign in to sync your voice notes, AI summaries, and offline models.",
+                                fontSize = 14.sp,
+                                color = StitchTextSecondary,
+                                lineHeight = 20.sp
+                            )
+                        }
+
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                            border = BorderStroke(1.dp, StitchCardOutline)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(text = "Email address", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                                    OutlinedTextField(
+                                        value = email,
+                                        onValueChange = { email = it },
+                                        placeholder = { Text("alex@echonotes.ai", color = StitchTextSecondary.copy(alpha = 0.7f)) },
+                                        leadingIcon = { Icon(Icons.Default.Mail, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(20.dp)) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = StitchSurfaceVariant,
+                                            unfocusedContainerColor = StitchSurfaceVariant,
+                                            focusedBorderColor = WavelogsAccentOrange,
+                                            unfocusedBorderColor = StitchCardOutline,
+                                            focusedTextColor = StitchTextPrimary,
+                                            unfocusedTextColor = StitchTextPrimary
+                                        )
+                                    )
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(text = "Password", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = StitchTextPrimary)
+                                    OutlinedTextField(
+                                        value = password,
+                                        onValueChange = { password = it },
+                                        placeholder = { Text("Enter your password", color = StitchTextSecondary.copy(alpha = 0.7f)) },
+                                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = StitchTextSecondary, modifier = Modifier.size(20.dp)) },
+                                        trailingIcon = {
+                                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                                Icon(
+                                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = "Toggle password visibility",
+                                                    tint = StitchTextSecondary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        },
+                                        singleLine = true,
+                                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = StitchSurfaceVariant,
+                                            unfocusedContainerColor = StitchSurfaceVariant,
+                                            focusedBorderColor = WavelogsAccentOrange,
+                                            unfocusedBorderColor = StitchCardOutline,
+                                            focusedTextColor = StitchTextPrimary,
+                                            unfocusedTextColor = StitchTextPrimary
+                                        )
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.clickable { rememberMe = !rememberMe }
+                                    ) {
+                                        Checkbox(
+                                            checked = rememberMe,
+                                            onCheckedChange = { rememberMe = it },
+                                            colors = CheckboxDefaults.colors(checkedColor = WavelogsAccentOrange)
+                                        )
+                                        Text(
+                                            text = "Remember me",
+                                            fontSize = 12.sp,
+                                            color = StitchTextSecondary
+                                        )
+                                    }
+
+                                    TextButton(onClick = {
+                                        if (email.isNotBlank()) {
+                                            viewModel.sendPasswordReset(email)
+                                        } else {
+                                            viewModel.sendPasswordReset("")
+                                        }
+                                    }) {
+                                        Text(
+                                            text = "Forgot password?",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = WavelogsAccentOrange
+                                        )
+                                    }
+                                }
+
+                                if (errorMessage != null) {
+                                    Text(text = errorMessage.orEmpty(), color = StitchRed, fontSize = 12.sp)
+                                }
+
+                                val isLoginLoading by viewModel.isLoading.collectAsState()
+                                if (isLoginLoading) {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(color = WavelogsAccentOrange)
+                                    }
+                                }
+
+                                Button(
+                                    onClick = { viewModel.signIn(email, password) { onDismiss() } },
+                                    enabled = email.isNotBlank() && password.isNotBlank() && !isLoginLoading,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(26.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = WavelogsAccentOrange,
+                                        contentColor = Color.White
+                                    ),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
+                                ) {
+                                    Text(text = "Sign In", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(modifier = Modifier.weight(1f).height(1.dp).background(StitchCardOutline))
+                            Text(text = "or continue with", fontSize = 12.sp, color = StitchTextSecondary)
+                            Box(modifier = Modifier.weight(1f).height(1.dp).background(StitchCardOutline))
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clickable { viewModel.signInWithGoogle(context) { onDismiss() } },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                                border = BorderStroke(1.dp, StitchCardOutline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    GoogleBadgeLogo()
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = "Google", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = StitchTextPrimary)
+                                }
+                            }
+                            Card(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clickable { },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                                border = BorderStroke(1.dp, StitchCardOutline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    AppleBadgeLogo()
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(text = "Apple", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = StitchTextPrimary)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Footer Switch
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(if (selectedTab == 0) "Log In" else "Sign Up")
+                    if (!isLoggedIn) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (isSignUp) "Already have an account?" else "Don't have an account?",
+                                fontSize = 14.sp,
+                                color = StitchTextSecondary
+                            )
+                            TextButton(
+                                onClick = { isSignUp = !isSignUp },
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text(
+                                    text = if (isSignUp) "Sign in" else "Create account",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = WavelogsAccentOrange
+                                )
+                            }
+                        }
+                    }
+
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            text = "Continue offline without an account",
+                            fontSize = 13.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
         }
-    )
+    }
+}
+
+@Composable
+fun GoogleBadgeLogo() {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(Color.White),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "G",
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF4285F4)
+        )
+    }
+}
+
+@Composable
+fun AppleBadgeLogo() {
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(Color.White),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.Black
+        )
+    }
 }
