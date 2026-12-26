@@ -1,6 +1,9 @@
 package com.example.data.audio
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -28,11 +31,28 @@ object GlobalAudioPlayer {
     private var progressJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.Main)
     private var currentSpeed: Float = 1.0f
+    private var appContext: Context? = null
+
+    private var audioManager: AudioManager? = null
+    private var audioFocusRequest: AudioFocusRequest? = null
+
+    private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                pause()
+            }
+        }
+    }
 
     private val _playerState = MutableStateFlow(AudioPlayerState())
     val playerState: StateFlow<AudioPlayerState> = _playerState.asStateFlow()
 
     fun loadAudio(context: Context, file: File) {
+        appContext = context.applicationContext
+        audioManager = appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
         if (!file.exists()) {
             stopAndRelease()
             return
@@ -52,22 +72,25 @@ object GlobalAudioPlayer {
                 currentPositionMs = 0L
             )
             progressJob?.cancel()
+            abandonAudioFocus()
             return
         }
 
         stopAndRelease()
 
+        appContext = context.applicationContext
+        audioManager = appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
         try {
             mediaPlayer = MediaPlayer().apply {
+                val attributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                setAudioAttributes(attributes)
+
                 setDataSource(context.applicationContext, Uri.fromFile(file))
                 setOnPreparedListener { mp ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        try {
-                            mp.playbackParams = mp.playbackParams.setSpeed(currentSpeed)
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Failed to apply initial speed: ${e.message}")
-                        }
-                    }
                     val duration = mp.duration.toLong().coerceAtLeast(0L)
                     _playerState.value = AudioPlayerState(
                         isPlaying = false,
@@ -83,6 +106,7 @@ object GlobalAudioPlayer {
                         currentPositionMs = 0L
                     )
                     progressJob?.cancel()
+                    abandonAudioFocus()
                 }
                 setOnErrorListener { _, what, extra ->
                     Log.w(TAG, "MediaPlayer error: what=$what, extra=$extra")
@@ -100,7 +124,7 @@ object GlobalAudioPlayer {
     fun setPlaybackSpeed(speed: Float) {
         currentSpeed = speed
         mediaPlayer?.let { player ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (player.isPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 try {
                     player.playbackParams = player.playbackParams.setSpeed(speed)
                 } catch (e: Exception) {
@@ -110,15 +134,60 @@ object GlobalAudioPlayer {
         }
     }
 
+    private fun requestAudioFocus(): Boolean {
+        val am = audioManager ?: return true
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val attributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attributes)
+                    .setAcceptsDelayedFocusGain(false)
+                    .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                    .build()
+                audioFocusRequest = req
+                am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(
+                    audioFocusChangeListener,
+                    AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN
+                ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not request audio focus: ${e.message}")
+            true
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val am = audioManager ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+                audioFocusRequest = null
+            } else {
+                @Suppress("DEPRECATION")
+                am.abandonAudioFocus(audioFocusChangeListener)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not abandon audio focus: ${e.message}")
+        }
+    }
+
     fun play() {
         mediaPlayer?.let { player ->
             try {
                 if (!player.isPlaying) {
+                    requestAudioFocus()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         try {
                             player.playbackParams = player.playbackParams.setSpeed(currentSpeed)
                         } catch (e: Exception) {
-                            // ignore
+                            Log.w(TAG, "Failed to set playback speed: ${e.message}")
                         }
                     }
                     player.start()
@@ -145,6 +214,7 @@ object GlobalAudioPlayer {
         } finally {
             _playerState.value = _playerState.value.copy(isPlaying = false)
             progressJob?.cancel()
+            abandonAudioFocus()
         }
     }
 
@@ -189,6 +259,7 @@ object GlobalAudioPlayer {
     fun stopAndRelease() {
         progressJob?.cancel()
         progressJob = null
+        abandonAudioFocus()
         try {
             mediaPlayer?.let { player ->
                 if (player.isPlaying) {
@@ -202,6 +273,8 @@ object GlobalAudioPlayer {
         } finally {
             mediaPlayer = null
             currentSpeed = 1.0f
+            appContext = null
+            audioManager = null
             _playerState.value = AudioPlayerState()
         }
     }

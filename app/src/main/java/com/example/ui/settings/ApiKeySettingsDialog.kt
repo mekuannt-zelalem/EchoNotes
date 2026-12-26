@@ -83,6 +83,10 @@ import com.example.ui.theme.StitchTextMuted
 import com.example.ui.theme.StitchTextPrimary
 import com.example.ui.theme.StitchTextSecondary
 import com.example.ui.theme.LocalPerformanceAppearance
+import com.example.util.findActivity
+import com.example.util.BiometricPromptManager
+import com.example.util.BiometricStatus
+import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -92,6 +96,28 @@ fun ApiKeySettingsDialog(
     onKeySaved: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val activity = context.findActivity() as? FragmentActivity
+    val requestAuthForReveal: (() -> Unit) -> Unit = { onAuthenticated ->
+        if (activity != null) {
+            val status = BiometricPromptManager.getBiometricStatus(context)
+            if (status == BiometricStatus.READY) {
+                BiometricPromptManager.showBiometricPrompt(
+                    activity = activity,
+                    title = "Reveal API Key",
+                    subtitle = "Authenticate with fingerprint to view secret API key",
+                    onSuccess = onAuthenticated,
+                    onError = { msg ->
+                        android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                )
+            } else {
+                android.widget.Toast.makeText(context, "Biometric authentication must be configured to reveal API keys.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        } else {
+            android.widget.Toast.makeText(context, "Authentication unavailable", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val coroutineScope = rememberCoroutineScope()
     val animationMode = LocalPerformanceAppearance.current.effectiveAnimationMode
     val prefsManager = remember { UserPreferencesManager.getInstance(context) }
@@ -276,7 +302,13 @@ fun ApiKeySettingsDialog(
                                 }
                             }
                             IconButton(
-                                onClick = { isKeyVisible = !isKeyVisible },
+                                onClick = {
+                                    if (!isKeyVisible) {
+                                        requestAuthForReveal { isKeyVisible = true }
+                                    } else {
+                                        isKeyVisible = false
+                                    }
+                                },
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
@@ -525,7 +557,13 @@ fun ApiKeySettingsDialog(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     trailingIcon = {
                         IconButton(
-                            onClick = { isDeepgramKeyVisible = !isDeepgramKeyVisible },
+                            onClick = {
+                                if (!isDeepgramKeyVisible) {
+                                    requestAuthForReveal { isDeepgramKeyVisible = true }
+                                } else {
+                                    isDeepgramKeyVisible = false
+                                }
+                            },
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
@@ -633,8 +671,8 @@ fun ApiKeySettingsDialog(
                     onDismissRequest()
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = StitchCyan,
-                    contentColor = Color.Black
+                    containerColor = StitchPurple,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.testTag("save_api_key_button")

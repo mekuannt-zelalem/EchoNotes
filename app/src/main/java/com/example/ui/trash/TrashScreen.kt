@@ -1,77 +1,35 @@
 package com.example.ui.trash
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.files.NoteExporter
 import com.example.domain.model.Note
-import com.example.ui.theme.StitchBackground
-import com.example.ui.theme.StitchCardOutline
-import com.example.ui.theme.StitchCyan
-import com.example.ui.theme.StitchCyanContainer
-import com.example.ui.theme.StitchCyanText
-import com.example.ui.theme.StitchPurple
-import com.example.ui.theme.StitchPurpleContainer
-import com.example.ui.theme.StitchPurpleText
-import com.example.ui.theme.StitchRed
-import com.example.ui.theme.StitchRedContainer
-import com.example.ui.theme.StitchSurface
-import com.example.ui.theme.StitchSurfaceVariant
-import com.example.ui.theme.StitchTextMuted
-import com.example.ui.theme.StitchTextPrimary
-import com.example.ui.theme.StitchTextSecondary
+import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -83,10 +41,229 @@ fun TrashScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDetail: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var noteToDeletePermanently by remember { mutableStateOf<Note?>(null) }
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
+
+    var selectedNoteIds by remember { mutableStateOf(emptySet<String>()) }
+    var actionNote by remember { mutableStateOf<Note?>(null) }
+    val isSelectionMode = selectedNoteIds.isNotEmpty()
+
+    if (actionNote != null) {
+        val note = actionNote!!
+        ModalBottomSheet(
+            onDismissRequest = { actionNote = null },
+            containerColor = StitchSurface,
+            scrimColor = Color.Black.copy(alpha = 0.5f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = note.title.ifBlank { "Untitled Recording" },
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = StitchTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                HorizontalDivider(color = StitchCardOutline)
+
+                // Share Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                NoteExporter.shareMultipleNotes(context, listOf(n))
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Share Recording",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextPrimary
+                        )
+                        Text(
+                            text = "Share audio file or summary text",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                // Restore Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                viewModel.restoreNote(n.id)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Restored to notes library")
+                                }
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchCyanContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Restore,
+                            contentDescription = null,
+                            tint = StitchCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Restore Note",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchCyan
+                        )
+                        Text(
+                            text = "Move back to your active notes library",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                // Delete Permanently Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                noteToDeletePermanently = n
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchRedContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteForever,
+                            contentDescription = null,
+                            tint = StitchRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Delete Forever",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchRed
+                        )
+                        Text(
+                            text = "Permanently erase audio, transcript and summary",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                // Select Multiple Option
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val n = actionNote
+                            actionNote = null
+                            if (n != null) {
+                                selectedNoteIds = selectedNoteIds + n.id
+                            }
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(StitchSurfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LibraryAddCheck,
+                            contentDescription = null,
+                            tint = StitchTextPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Select Multiple",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchTextPrimary
+                        )
+                        Text(
+                            text = "Select multiple items to restore, share, or delete",
+                            fontSize = 12.sp,
+                            color = StitchTextSecondary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
 
     Scaffold(
         modifier = Modifier
@@ -95,64 +272,176 @@ fun TrashScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
         containerColor = StitchBackground,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Trash Collection",
-                            style = MaterialTheme.typography.titleMedium.copy(
+            if (isSelectionMode) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(StitchSurface),
+                    color = StitchSurface,
+                    shadowElevation = 4.dp
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            IconButton(onClick = { selectedNoteIds = emptySet() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancel Selection",
+                                    tint = StitchTextPrimary
+                                )
+                            }
+                            Text(
+                                text = "${selectedNoteIds.size} selected",
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
-                            ),
-                            color = StitchTextPrimary
-                        )
-                        if (uiState.deletedNotes.isNotEmpty()) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = StitchRedContainer
+                                color = StitchTextPrimary
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Select All / Deselect All
+                            IconButton(
+                                onClick = {
+                                    val allVisibleIds = uiState.deletedNotes.map { it.id }.toSet()
+                                    selectedNoteIds = if (selectedNoteIds.containsAll(allVisibleIds)) {
+                                        emptySet()
+                                    } else {
+                                        allVisibleIds
+                                    }
+                                }
                             ) {
-                                Text(
-                                    text = "${uiState.deletedNotes.size}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = StitchRed,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                Icon(
+                                    imageVector = if (selectedNoteIds.containsAll(uiState.deletedNotes.map { it.id }.toSet())) Icons.Default.Deselect else Icons.Default.SelectAll,
+                                    contentDescription = "Select All",
+                                    tint = StitchTextPrimary
+                                )
+                            }
+
+                            // Share Selected
+                            IconButton(
+                                onClick = {
+                                    val notesToShare = uiState.deletedNotes.filter { it.id in selectedNoteIds }
+                                    NoteExporter.shareMultipleNotes(context, notesToShare)
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = "Share Selected",
+                                    tint = StitchTextPrimary
+                                )
+                            }
+
+                            // Restore Selected
+                            IconButton(
+                                onClick = {
+                                    val count = selectedNoteIds.size
+                                    viewModel.restoreNotes(selectedNoteIds)
+                                    selectedNoteIds = emptySet()
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("$count ${if (count == 1) "note" else "notes"} restored")
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Restore,
+                                    contentDescription = "Restore Selected",
+                                    tint = StitchCyan
+                                )
+                            }
+
+                            // Delete Selected Permanently
+                            IconButton(
+                                onClick = {
+                                    val count = selectedNoteIds.size
+                                    val idsToDelete = selectedNoteIds
+                                    selectedNoteIds = emptySet()
+                                    viewModel.deletePermanentlyBatch(idsToDelete)
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("$count ${if (count == 1) "note" else "notes"} permanently deleted")
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteForever,
+                                    contentDescription = "Delete Forever Selected",
+                                    tint = StitchRed
                                 )
                             }
                         }
                     }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onNavigateBack,
-                        modifier = Modifier.testTag("trash_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = StitchTextPrimary
-                        )
-                    }
-                },
-                actions = {
-                    if (uiState.deletedNotes.isNotEmpty()) {
-                        TextButton(
-                            onClick = { showEmptyTrashDialog = true },
-                            modifier = Modifier.testTag("empty_trash_button")
-                        ) {
+                }
+            } else {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Empty Trash",
-                                color = StitchRed,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                                text = "Trash Collection",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp
+                                ),
+                                color = StitchTextPrimary
+                            )
+                            if (uiState.deletedNotes.isNotEmpty()) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = StitchRedContainer
+                                ) {
+                                    Text(
+                                        text = "${uiState.deletedNotes.size}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StitchRed,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onNavigateBack,
+                            modifier = Modifier.testTag("trash_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = StitchTextPrimary
                             )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = StitchBackground)
-            )
+                    },
+                    actions = {
+                        if (uiState.deletedNotes.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showEmptyTrashDialog = true },
+                                modifier = Modifier.testTag("empty_trash_button")
+                            ) {
+                                Text(
+                                    text = "Empty Trash",
+                                    color = StitchRed,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = StitchBackground)
+                )
+            }
         }
     ) { padding ->
         if (uiState.deletedNotes.isEmpty()) {
@@ -213,7 +502,7 @@ fun TrashScreen(
             ) {
                 item {
                     Text(
-                        text = "Items in trash can be restored back to your notes library or permanently erased.",
+                        text = "Items in trash can be restored back to your notes library or permanently erased. Hold a recording to select multiple.",
                         fontSize = 12.sp,
                         color = StitchTextMuted,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -221,8 +510,28 @@ fun TrashScreen(
                 }
 
                 items(uiState.deletedNotes, key = { it.id }) { note ->
+                    val isSelected = note.id in selectedNoteIds
                     StitchTrashNoteCard(
                         note = note,
+                        isSelected = isSelected,
+                        isSelectionMode = isSelectionMode,
+                        onClick = {
+                            if (isSelectionMode) {
+                                selectedNoteIds = if (isSelected) selectedNoteIds - note.id else selectedNoteIds + note.id
+                            } else {
+                                onNavigateToDetail(note.id)
+                            }
+                        },
+                        onLongClick = {
+                            if (isSelectionMode) {
+                                selectedNoteIds = if (isSelected) selectedNoteIds - note.id else selectedNoteIds + note.id
+                            } else {
+                                actionNote = note
+                            }
+                        },
+                        onToggleSelect = {
+                            selectedNoteIds = if (isSelected) selectedNoteIds - note.id else selectedNoteIds + note.id
+                        },
                         onRestore = { viewModel.restoreNote(note.id) },
                         onDeletePermanently = { noteToDeletePermanently = note }
                     )
@@ -304,41 +613,71 @@ fun TrashScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun StitchTrashNoteCard(
     note: Note,
+    isSelected: Boolean = false,
+    isSelectionMode: Boolean = false,
+    onClick: () -> Unit = {},
+    onLongClick: () -> Unit = {},
+    onToggleSelect: () -> Unit = {},
     onRestore: () -> Unit,
     onDeletePermanently: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy • hh:mm a", Locale.getDefault()) }
     val formattedDate = remember(note.timestamp) { dateFormat.format(Date(note.timestamp)) }
 
+    val borderColor = if (isSelected) WavelogsAccentOrange else StitchCardOutline
+    val containerBg = if (isSelected) WavelogsAccentOrange.copy(alpha = 0.08f) else StitchSurface
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
             .testTag("trash_note_card_${note.id}"),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = StitchSurface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, StitchCardOutline)
+        colors = CardDefaults.cardColors(containerColor = containerBg),
+        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header Row: Category Badge & Duration
+            // Header Row: Category Badge & Duration / Checkbox
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = StitchCyanContainer
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = note.category,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = StitchCyanText,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+                    if (isSelectionMode) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = { onToggleSelect() },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = WavelogsAccentOrange,
+                                uncheckedColor = StitchTextSecondary
+                            )
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = StitchCyanContainer
+                    ) {
+                        Text(
+                            text = note.category,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = StitchCyanText,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
 
                 Text(
@@ -391,54 +730,56 @@ fun StitchTrashNoteCard(
             }
 
             // Action Buttons: Restore & Delete Permanently
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = onRestore,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = StitchCyan),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, StitchCyan.copy(alpha = 0.5f)),
-                    modifier = Modifier.testTag("restore_note_button_${note.id}")
+            if (!isSelectionMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Restore,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = StitchCyan
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Restore",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StitchCyan
-                    )
-                }
+                    OutlinedButton(
+                        onClick = onRestore,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = StitchCyan),
+                        border = BorderStroke(1.dp, StitchCyan.copy(alpha = 0.5f)),
+                        modifier = Modifier.testTag("restore_note_button_${note.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Restore,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = StitchCyan
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Restore",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchCyan
+                        )
+                    }
 
-                Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                Button(
-                    onClick = onDeletePermanently,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = StitchRedContainer),
-                    modifier = Modifier.testTag("delete_permanently_button_${note.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteForever,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = StitchRed
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Delete Forever",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StitchRed
-                    )
+                    Button(
+                        onClick = onDeletePermanently,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = StitchRedContainer),
+                        modifier = Modifier.testTag("delete_permanently_button_${note.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteForever,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = StitchRed
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Delete Forever",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = StitchRed
+                        )
+                    }
                 }
             }
         }

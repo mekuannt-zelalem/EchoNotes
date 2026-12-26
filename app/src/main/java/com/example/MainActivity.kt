@@ -49,6 +49,7 @@ import com.example.ui.recorder.RecorderViewModel
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.InterfaceScaleScreen
 import com.example.ui.settings.PerformanceAppearanceScreen
+import com.example.ui.settings.OfflineVoiceModelsScreen
 import com.example.ui.splash.SplashScreen
 import com.example.ui.theme.EchoNotesTheme
 import com.example.ui.theme.LocalPerformanceAppearance
@@ -146,6 +147,11 @@ class MainActivity : FragmentActivity() {
         if (requestCode == DriveRepository.AUTH_REQUEST_CODE) {
             DriveRepository.getInstance(applicationContext).onAuthResult(resultCode)
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        com.example.util.SettingsAuthSession.invalidate()
     }
 }
 
@@ -298,11 +304,12 @@ fun EchoNotesApp(
             RecorderScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
-                onNavigateToDetail = { noteId ->
-                    navController.navigate(Screen.NoteDetail.createRoute(noteId)) {
+                onNavigateToDetail = { _ ->
+                    navController.navigate(Screen.Dashboard.route) {
                         popUpTo(Screen.Recorder.route) { inclusive = true }
                     }
-                }
+                },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
@@ -347,7 +354,8 @@ fun EchoNotesApp(
             }
             ChatWithNoteScreen(
                 viewModel = viewModel,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
@@ -381,7 +389,8 @@ fun EchoNotesApp(
                 },
                 onNavigateToPerformanceAppearance = {
                     navController.navigate(Screen.PerformanceAppearance.route)
-                }
+                },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
@@ -394,6 +403,14 @@ fun EchoNotesApp(
         composable(Screen.PerformanceAppearance.route) {
             PerformanceAppearanceScreen(
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.OfflineVoiceModels.route) {
+            OfflineVoiceModelsScreen(
+                currentRoute = Screen.OfflineVoiceModels.route,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigate = { route -> navController.navigate(route) }
             )
         }
 
