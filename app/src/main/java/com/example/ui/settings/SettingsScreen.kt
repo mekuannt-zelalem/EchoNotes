@@ -33,7 +33,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
-import com.example.data.ai.GeminiAiClient
 import com.example.data.local.preferences.UserPreferencesManager
 import com.example.domain.repository.NoteRepository
 import com.example.ui.auth.AuthDialog
@@ -91,8 +90,7 @@ fun SettingsScreen(
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
-    val geminiClient = remember { GeminiAiClient(context) }
-    var activeModelName by remember { mutableStateOf(geminiClient.getActiveModel()) }
+    var activeModelName by remember { mutableStateOf("Qwen3 + Addis Scribe") }
 
     val authViewModel = remember(noteRepository) { AuthViewModel(noteRepository) }
     val currentUser by authViewModel.currentUser.collectAsState()
@@ -108,10 +106,10 @@ fun SettingsScreen(
         ApiKeySettingsDialog(
             onDismissRequest = {
                 showApiKeyDialog = false
-                activeModelName = geminiClient.getActiveModel()
+                activeModelName = "Qwen3 + Addis Scribe"
             },
             onKeySaved = {
-                activeModelName = geminiClient.getActiveModel()
+                activeModelName = "Qwen3 + Addis Scribe"
             }
         )
     }
@@ -553,17 +551,17 @@ private fun VoiceAndAiSection(
             SettingsRowItem(
                 icon = Icons.Default.Memory,
                 title = "AI Model Engine",
-                subtitle = activeModelName.ifEmpty { "Gemini 1.5 Flash" },
+                subtitle = activeModelName,
                 onClick = onShowApiKeyDialog
             )
 
             HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
 
-            // Offline Voice Models Row
+            // Model deployment details
             SettingsRowItem(
                 icon = Icons.Default.CloudDownload,
-                title = "Offline Voice Models",
-                subtitle = "Hugging Face · Addis Scribe & OpenWhisper",
+                title = "AI Model Deployment",
+                subtitle = "Qwen and Addis backend capabilities",
                 onClick = onNavigateToOfflineVoiceModels
             )
 

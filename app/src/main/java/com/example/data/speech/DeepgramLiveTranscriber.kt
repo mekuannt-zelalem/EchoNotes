@@ -38,7 +38,7 @@ class DeepgramLiveTranscriber(
     suspend fun connect(apiKey: String, language: String) {
         require(apiKey.isNotBlank()) { "Add a Deepgram API key in Settings to use Deepgram captions." }
         require(language != "am") {
-            "Deepgram captions do not support Amharic in this app. Select Auto or English, or use Gemini."
+            "Deepgram captions do not support Amharic in this app. Configure Addis Scribe for Amharic."
         }
 
         val usesMultilingualModel = language != "en"

@@ -3,8 +3,6 @@ package com.example.data.ai
 import android.content.Context
 import android.util.Base64
 import android.util.Log
-import com.example.BuildConfig
-import com.example.data.local.preferences.UserPreferencesManager
 import com.example.domain.model.ActionItem
 import com.example.domain.model.AiAnalysisResult
 import com.example.domain.model.SpeechTranscriptionResult
@@ -69,70 +67,19 @@ class GeminiAiClient(private val context: Context? = null) {
         apiService = retrofit.create(GeminiApiService::class.java)
     }
 
-    fun getApiKey(): String {
-        val ctx = context ?: applicationContext
-        if (ctx != null) {
-            val custom = UserPreferencesManager.getInstance(ctx).getCustomGeminiApiKey()
-            if (custom.isNotBlank() && !isPlaceholderKey(custom)) {
-                return custom
-            }
-        }
-
-        val buildKey = try {
-            BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'')
-        } catch (_: Throwable) {
-            ""
-        }
-
-        if (buildKey.isNotBlank() && !isPlaceholderKey(buildKey)) {
-            return buildKey
-        }
-
-        return ""
-    }
+    fun getApiKey(): String = ""
 
     fun isApiKeyConfigured(): Boolean {
         return getApiKey().isNotBlank()
     }
 
-    fun getActiveKeySourceDescription(): String {
-        val ctx = context ?: applicationContext
-        if (ctx != null) {
-            val custom = UserPreferencesManager.getInstance(ctx).getCustomGeminiApiKey()
-            if (custom.isNotBlank() && !isPlaceholderKey(custom)) {
-                val masked = if (custom.length > 8) "${custom.take(4)}...${custom.takeLast(4)}" else "****"
-                return "Custom In-App Key ($masked)"
-            }
-        }
-        val buildKey = try {
-            BuildConfig.GEMINI_API_KEY.trim().trim('"', '\'')
-        } catch (_: Throwable) {
-            ""
-        }
-        if (buildKey.isNotBlank() && !isPlaceholderKey(buildKey)) {
-            val masked = if (buildKey.length > 8) "${buildKey.take(4)}...${buildKey.takeLast(4)}" else "****"
-            return "Configured from .env / Build ($masked)"
-        }
-        return "No API Key configured"
-    }
+    fun getActiveKeySourceDescription(): String =
+        "Legacy Gemini provider is disabled; configure an open-model backend in Settings."
 
-    fun getActiveModel(): String {
-        val ctx = context ?: applicationContext
-        if (ctx != null) {
-            val savedModel = UserPreferencesManager.getInstance(ctx).getActiveGeminiModel()
-            if (savedModel.isNotBlank()) {
-                return savedModel
-            }
-        }
-        return DEFAULT_FALLBACK_MODEL
-    }
+    fun getActiveModel(): String = DEFAULT_FALLBACK_MODEL
 
-    private fun persistActiveModel(modelName: String) {
-        val ctx = context ?: applicationContext
-        if (ctx != null) {
-            UserPreferencesManager.getInstance(ctx).setActiveGeminiModel(modelName)
-        }
-    }
+    @Suppress("UNUSED_PARAMETER")
+    private fun persistActiveModel(modelName: String) = Unit
 
     suspend fun discoverAvailableModels(apiKey: String): List<GeminiModelInfo> {
         val key = apiKey.trim().trim('"', '\'')
@@ -451,8 +398,7 @@ class GeminiAiClient(private val context: Context? = null) {
     ): AiAnalysisResult {
         val apiKey = getApiKey()
         if (apiKey.isBlank()) {
-            Log.w("GeminiAiClient", "API key missing or placeholder. Using resilient local intelligence fallback.")
-            return generateLocalFallbackAnalysis(transcript, title)
+            throw IllegalStateException("No AI provider is configured. Install a supported local model or configure the legacy Gemini provider.")
         }
 
         val isMeeting = category.equals("Meetings", ignoreCase = true)
@@ -496,14 +442,14 @@ class GeminiAiClient(private val context: Context? = null) {
         return try {
             val response = executeWithModelFallback(apiKey, request)
             val outputText = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-            if (!outputText.isNullOrBlank()) {
-                parseAnalysisResponse(outputText, transcript)
-            } else {
-                generateLocalFallbackAnalysis(transcript, title)
-            }
+                ?.takeIf(String::isNotBlank)
+                ?: throw IOException("The AI provider returned an empty analysis.")
+            parseAnalysisResponse(outputText)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e("GeminiAiClient", "Gemini API error: ${e.message}", e)
-            generateLocalFallbackAnalysis(transcript, title)
+            Log.e("GeminiAiClient", "AI analysis failed: ${e.message}", e)
+            throw IOException("AI analysis failed: ${e.message ?: "provider error"}", e)
         }
     }
 
@@ -519,39 +465,29 @@ class GeminiAiClient(private val context: Context? = null) {
             .trim()
     }
 
-    private fun parseAnalysisResponse(response: String, fallbackTranscript: String): AiAnalysisResult {
-        return parseJsonResponse(response, fallbackTranscript)
-            ?: parseMarkdownSections(response, fallbackTranscript)
-    }
-
-    private fun parseJsonResponse(response: String, fallbackTranscript: String): AiAnalysisResult? {
-        val jsonStr = extractJsonSubstring(response) ?: return null
-        return try {
-            val jsonObj = org.json.JSONObject(jsonStr)
-            val summary = cleanMarkdown(
-                jsonObj.optString("executive_summary", jsonObj.optString("summary", ""))
-            )
-            if (summary.isBlank()) return null
-
-            val takeaways = parseJsonArray(jsonObj, "key_takeaways", "takeaways")
-                .map { cleanMarkdown(it) }
-                .filter { it.isNotBlank() }
-
-            val actionItems = parseActionItems(jsonObj)
-
-            AiAnalysisResult(
-                executiveSummary = if (ExecutiveSummaryFallback.isLikelyDuplicate(summary, fallbackTranscript)) {
-                    ExecutiveSummaryFallback.summarize(fallbackTranscript)
-                } else {
-                    summary
-                },
-                keyTakeaways = takeaways.ifEmpty { extractDynamicTakeaways(fallbackTranscript) },
-                actionItems = actionItems.ifEmpty { getDefaultActionItems(fallbackTranscript) }
-            )
-        } catch (jsonEx: Exception) {
-            Log.w("GeminiAiClient", "JSON parse attempt failed, trying markdown section parser: ${jsonEx.message}")
-            null
+    private fun parseAnalysisResponse(response: String): AiAnalysisResult {
+        val jsonString = extractJsonSubstring(response)
+            ?: throw IOException("The AI provider returned an invalid analysis response.")
+        val json = try {
+            JSONObject(jsonString)
+        } catch (e: JSONException) {
+            throw IOException("The AI provider returned invalid analysis JSON.", e)
         }
+        val summary = cleanMarkdown(
+            json.optString("executive_summary", json.optString("summary", ""))
+        )
+        if (summary.isBlank()) {
+            throw IOException("The AI provider returned an analysis without a summary.")
+        }
+        val takeaways = parseJsonArray(json, "key_takeaways", "takeaways")
+            .map(::cleanMarkdown)
+            .filter(String::isNotBlank)
+        val actionItems = parseActionItems(json)
+        return AiAnalysisResult(
+            executiveSummary = summary,
+            keyTakeaways = takeaways,
+            actionItems = actionItems
+        )
     }
 
     private fun parseActionItems(jsonObj: JSONObject): List<ActionItem> {
@@ -607,159 +543,6 @@ class GeminiAiClient(private val context: Context? = null) {
         return emptyList()
     }
 
-    private fun parseMarkdownSections(response: String, fallbackTranscript: String): AiAnalysisResult {
-        val parsedSections = processMarkdownLines(response.lines())
-        val finalSummary = buildFinalSummary(parsedSections.summary, fallbackTranscript)
-
-        return AiAnalysisResult(
-            executiveSummary = finalSummary,
-            keyTakeaways = parsedSections.takeaways.ifEmpty { extractDynamicTakeaways(fallbackTranscript) },
-            actionItems = parsedSections.actionItems.ifEmpty { getDefaultActionItems(fallbackTranscript) }
-        )
-    }
-
-    private data class ParsedMarkdownData(
-        var summary: String = "",
-        val takeaways: MutableList<String> = mutableListOf(),
-        val actionItems: MutableList<ActionItem> = mutableListOf()
-    )
-
-    private fun processMarkdownLines(lines: List<String>): ParsedMarkdownData {
-        val data = ParsedMarkdownData()
-        var currentSection = ""
-
-        for (line in lines) {
-            val raw = line.trim()
-            if (raw.isEmpty()) continue
-
-            val detectedSection = detectSectionHeader(raw)
-            if (detectedSection != null) {
-                currentSection = detectedSection
-                data.summary = extractInlineSummary(data.summary, currentSection, raw)
-            } else {
-                processNonHeaderLine(data, currentSection, raw)
-            }
-        }
-        return data
-    }
-
-    private fun processNonHeaderLine(data: ParsedMarkdownData, currentSection: String, rawLine: String) {
-        val cleaned = cleanMarkdown(rawLine)
-        if (!isIgnorableMarkdownLine(cleaned)) {
-            appendSectionContent(data, currentSection, cleaned)
-        }
-    }
-
-    private fun extractInlineSummary(existingSummary: String, currentSection: String, rawLine: String): String {
-        if (currentSection != "SUMMARY" || existingSummary.isNotBlank()) return existingSummary
-        val inline = rawLine.substringAfter(":", "").trim()
-        return if (inline.isNotEmpty() && !inline.startsWith("#") && !inline.startsWith("{")) {
-            cleanMarkdown(inline)
-        } else {
-            existingSummary
-        }
-    }
-
-    private fun appendSectionContent(data: ParsedMarkdownData, section: String, cleanedContent: String) {
-        when (section) {
-            "SUMMARY" -> data.summary = if (data.summary.isEmpty()) cleanedContent else "${data.summary} $cleanedContent"
-            "TAKEAWAYS" -> data.takeaways.add(cleanedContent)
-            "ACTIONS" -> data.actionItems.add(ActionItem(title = cleanedContent))
-        }
-    }
-
-    private fun detectSectionHeader(rawLine: String): String? {
-        val upper = rawLine.uppercase(Locale.ROOT)
-        return when {
-            upper.contains("EXECUTIVE_SUMMARY") || upper.contains("EXECUTIVE SUMMARY") -> "SUMMARY"
-            upper.contains("KEY_TAKEAWAYS") || upper.contains("KEY TAKEAWAYS") -> "TAKEAWAYS"
-            upper.contains("ACTION_ITEMS") || upper.contains("ACTION ITEMS") || upper.contains("NEXT STEPS") || upper.contains("TASKS") -> "ACTIONS"
-            else -> null
-        }
-    }
-
-    private fun isIgnorableMarkdownLine(cleaned: String): Boolean {
-        return cleaned.isEmpty() || cleaned == "{" || cleaned == "}" || cleaned == "[]"
-    }
-
-    private fun buildFinalSummary(extractedSummary: String, fallbackTranscript: String): String {
-        val cleanedSummary = cleanMarkdown(extractedSummary)
-        return when {
-            cleanedSummary.isNotBlank() && !ExecutiveSummaryFallback.isLikelyDuplicate(cleanedSummary, fallbackTranscript) ->
-                cleanedSummary
-            fallbackTranscript.isNotBlank() -> ExecutiveSummaryFallback.summarize(fallbackTranscript)
-            else -> "Voice audio session recorded and transcribed."
-        }
-    }
-
-    private fun extractDynamicTakeaways(transcript: String): List<String> {
-        val clean = transcript.trim()
-        if (clean.isBlank()) {
-            return listOf("Spoken audio note captured and stored securely.")
-        }
-
-        val sentences = extractSentenceTakeaways(clean)
-        if (sentences.isNotEmpty()) {
-            return sentences
-        }
-
-        val chunked = chunkTextIntoTakeaways(clean)
-        if (chunked.isNotEmpty()) {
-            return chunked
-        }
-
-        return listOf(clean.take(150))
-    }
-
-    private fun extractSentenceTakeaways(cleanTranscript: String): List<String> {
-        val rawSentences = cleanTranscript.split(SENTENCE_SPLIT_REGEX)
-            .map { cleanMarkdown(it).trim() }
-            .filter { it.length > 8 }
-
-        return rawSentences.take(4).map { formatSentence(it) }
-    }
-
-    private fun formatSentence(sentence: String): String {
-        val formatted = sentence.replaceFirstChar {
-            if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
-        }
-        return if (formatted.endsWith('.') || formatted.endsWith('!') || formatted.endsWith('?')) {
-            formatted
-        } else {
-            "$formatted."
-        }
-    }
-
-    private fun chunkTextIntoTakeaways(cleanTranscript: String): List<String> {
-        val words = cleanTranscript.split(WORD_SPLIT_REGEX)
-        if (words.size <= 6) return emptyList()
-
-        val chunks = mutableListOf<String>()
-        var current = StringBuilder()
-        for (word in words) {
-            if (current.length + word.length > 60 && current.isNotEmpty()) {
-                chunks.add("${current.toString().trim()}.")
-                current = StringBuilder()
-                if (chunks.size == 4) break
-            }
-            if (current.isNotEmpty()) current.append(" ")
-            current.append(word)
-        }
-        if (current.isNotEmpty() && chunks.size < 4) {
-            chunks.add("${current.toString().trim()}.")
-        }
-        return chunks
-    }
-
-    private fun getDefaultActionItems(transcript: String): List<ActionItem> {
-        val clean = transcript.trim()
-        val topic = if (clean.length > 20) clean.take(25) + "..." else "recorded discussion"
-        return listOf(
-            ActionItem(title = "Review $topic"),
-            ActionItem(title = "Follow up on discussed notes and decisions", isCompleted = false)
-        )
-    }
-
     suspend fun answerQuestion(
         transcript: String,
         noteTitle: String,
@@ -767,12 +550,12 @@ class GeminiAiClient(private val context: Context? = null) {
         chatHistory: List<Pair<Boolean, String>>
     ): String {
         if (transcript.isBlank()) {
-            return "There is no transcript for this note yet, so I can't answer questions about its content."
+            throw IllegalArgumentException("There is no transcript for this note yet.")
         }
 
         val apiKey = getApiKey()
         if (apiKey.isBlank()) {
-            return "⚠️ Gemini API key is missing or not configured. Please tap the Key icon in the top bar or open Settings to enter your Gemini API key (or configure GEMINI_API_KEY in your root .env file), then try asking again."
+            throw IllegalStateException("No AI provider is configured. Install a supported local model or configure the legacy Gemini provider.")
         }
 
         val systemInstruction = "You are EchoNotes AI. You answer user questions about a specific recorded voice note. " +
@@ -815,17 +598,15 @@ class GeminiAiClient(private val context: Context? = null) {
 
         return try {
             val response = executeWithModelFallback(apiKey, request)
-            val answer = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-            if (!answer.isNullOrBlank()) {
-                answer.trim()
-            } else {
-                "Gemini returned an empty reply. ${generateLocalFallbackAnswer(transcript, question)}"
-            }
+            response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+                ?.trim()
+                ?.takeIf(String::isNotBlank)
+                ?: throw IOException("The AI provider returned an empty reply.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("GeminiAiClient", "Gemini chat error: ${e.message}", e)
-            "Gemini couldn't be reached. ${generateLocalFallbackAnswer(transcript, question)}"
+            Log.e("GeminiAiClient", "AI chat failed: ${e.message}", e)
+            throw IOException("AI chat failed: ${e.message ?: "provider error"}", e)
         }
     }
 
@@ -1214,86 +995,6 @@ class GeminiAiClient(private val context: Context? = null) {
             ?: throw IOException("Gemini returned no translated caption.")
     }
 
-    private fun generateLocalFallbackAnalysis(transcript: String, title: String): AiAnalysisResult {
-        val clean = transcript.trim()
-        val summary = if (clean.isNotBlank()) {
-            ExecutiveSummaryFallback.summarize(clean)
-        } else {
-            "Voice note session recorded for $title."
-        }
-
-        val takeaways = extractDynamicTakeaways(clean)
-        val actionItems = getDefaultActionItems(clean)
-
-        return AiAnalysisResult(
-            executiveSummary = summary,
-            keyTakeaways = takeaways,
-            actionItems = actionItems
-        )
-    }
-
-    private fun generateLocalFallbackAnswer(transcript: String, question: String): String {
-        val cleanTranscript = transcript.trim()
-        val cleanQuestion = question.trim().lowercase(Locale.ROOT)
-
-        if (cleanTranscript.isBlank()) {
-            return "No spoken transcript is recorded for this audio note yet."
-        }
-
-        val sentences = cleanTranscript.split(SENTENCE_SPLIT_REGEX)
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-
-        val questionKeywords = extractQuestionKeywords(cleanQuestion)
-        val matchedSentences = findMatchingSentences(sentences, questionKeywords)
-
-        return buildAnswerString(matchedSentences, cleanQuestion, sentences)
-    }
-
-    private fun extractQuestionKeywords(cleanQuestion: String): List<String> {
-        val ignoreWords = setOf("what", "where", "when", "which", "about", "this", "were", "there", "have", "with")
-        return cleanQuestion.split(KEYWORD_SPLIT_REGEX)
-            .filter { it.length > 3 && it !in ignoreWords }
-    }
-
-    private fun findMatchingSentences(sentences: List<String>, keywords: List<String>): List<String> {
-        if (keywords.isEmpty()) return emptyList()
-        return sentences.filter { sentence ->
-            val lower = sentence.lowercase(Locale.ROOT)
-            keywords.any { keyword ->
-                lower.contains(keyword) ||
-                    (keyword.endsWith("s") && keyword.length > 4 && lower.contains(keyword.dropLast(1)))
-            }
-        }
-    }
-
-    private fun buildAnswerString(
-        matchedSentences: List<String>,
-        cleanQuestion: String,
-        sentences: List<String>
-    ): String = buildString {
-        when {
-            matchedSentences.isNotEmpty() -> {
-                appendLine("Here is what was mentioned regarding your question:")
-                appendLine()
-                matchedSentences.take(3).forEach { s -> appendLine("● $s") }
-            }
-            isSummaryOrTakeawayQuestion(cleanQuestion) -> {
-                appendLine("Here are the main points discussed in this recording:")
-                appendLine()
-                sentences.take(4).forEach { s -> appendLine("● $s") }
-            }
-            else -> {
-                append("That detail was not mentioned in this recording.")
-            }
-        }
-    }
-
-    private fun isSummaryOrTakeawayQuestion(question: String): Boolean {
-        return question.contains("summary") || question.contains("main") ||
-                question.contains("point") || question.contains("takeaway")
-    }
-
     companion object {
         const val DEFAULT_FALLBACK_MODEL = "gemini-1.5-flash"
         private val AUDIO_INPUT_MODELS = listOf(
@@ -1345,8 +1046,5 @@ class GeminiAiClient(private val context: Context? = null) {
         private val LIST_PREFIX_REGEX = Regex("^[-*•\\d.]+\\s*")
         private val CHECKBOX_PREFIX_REGEX = Regex("^\\[[ xX]]\\s*")
         private val QUOTE_BOUNDS_REGEX = Regex("(^\")|(\"$)")
-        private val SENTENCE_SPLIT_REGEX = Regex("(?<=[.!?\\n])\\s+")
-        private val WORD_SPLIT_REGEX = Regex("\\s+")
-        private val KEYWORD_SPLIT_REGEX = Regex("[^a-zA-Z0-9]+")
     }
 }
