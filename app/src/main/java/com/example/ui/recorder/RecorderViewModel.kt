@@ -758,6 +758,8 @@ class RecorderViewModel(
             else -> "android"
         }
         val providerFallbackMessage = when {
+            !isLiveMode ->
+                "Recording in Accurate STT mode. High-accuracy transcription runs after you finish."
             selectedProvider == "android" ->
                 "Using the on-device Android speech recognizer. No API key is required."
             autoDetectCaptionLanguage ->
@@ -867,9 +869,15 @@ class RecorderViewModel(
             _uiState.value = _uiState.value.copy(statusMessage = "Could not access microphone.")
             return
         }
-        liveSpeechRecognizer.startListening(subtitleLanguage)
-        beginRecordingUi("Recording high-fidelity audio with live captions...")
+        // Accurate STT mode only records audio with MediaRecorder. Starting Android's
+        // SpeechRecognizer here caused system beeps and microphone contention, and its
+        // live transcript bypassed the accurate post-recording transcription pipeline.
+        beginRecordingUi(providerFallbackMessage ?: "Recording high-fidelity audio...")
     }
+
+    private fun isUsingNativeLiveSpeech(): Boolean =
+        _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
+            _uiState.value.liveCaptionProvider == "android"
 
     private fun startLiveAudioCapture(deepgram: DeepgramLiveTranscriber? = null): Boolean {
         val audioFile = currentAudioFile ?: return false
@@ -1110,7 +1118,7 @@ class RecorderViewModel(
         try {
             liveAudioCapture.pauseRecording()
         } catch (_: Exception) {}
-        if (_uiState.value.liveCaptionProvider == "android") {
+        if (isUsingNativeLiveSpeech()) {
             liveSpeechRecognizer.pauseListening()
         } else if (isUsingCloudLiveCapture) {
             deepgramTranscriber?.setPaused(true)
@@ -1129,7 +1137,7 @@ class RecorderViewModel(
         try {
             liveAudioCapture.resumeRecording()
         } catch (_: Exception) {}
-        if (_uiState.value.liveCaptionProvider == "android") {
+        if (isUsingNativeLiveSpeech()) {
             liveSpeechRecognizer.resumeListening()
         } else if (isUsingCloudLiveCapture) {
             deepgramTranscriber?.setPaused(false)
@@ -1158,8 +1166,7 @@ class RecorderViewModel(
         val reminderAtMillis = pendingReminderAtMillis
         val commandsToRemove = spokenCommandPhrases.toList()
         val usingCloudLiveCapture = isUsingCloudLiveCapture
-        val usingNativeLiveSpeech = _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
-            _uiState.value.liveCaptionProvider == "android"
+        val usingNativeLiveSpeech = isUsingNativeLiveSpeech()
         _uiState.value = _uiState.value.copy(
             state = RecordingState.PROCESSING,
             savingProgress = 0,
@@ -1283,9 +1290,7 @@ class RecorderViewModel(
         timerJob?.cancel()
         deepgramTranscriber?.cancel()
         deepgramTranscriber = null
-        if (_uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
-            _uiState.value.liveCaptionProvider == "android"
-        ) {
+        if (isUsingNativeLiveSpeech()) {
             liveSpeechRecognizer.stopListening()
             audioRecorder.stopRecording()
         } else if (isUsingCloudLiveCapture) {
@@ -1405,6 +1410,7 @@ class RecorderViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        liveSpeechRecognizer.stopListening()
         audioRecorder.stopRecording()
         liveAudioCapture.stopRecordingNow()
         deepgramTranscriber?.cancel()

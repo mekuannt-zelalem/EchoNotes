@@ -48,7 +48,10 @@ data class BackgroundProcessingTask(
  */
 object BackgroundTranscriptionManager {
     private const val TAG = "BackgroundTranscription"
-    private const val CHANNEL_ID = "echonotes_transcription_channel"
+    // New channel ID because notification channel sound settings are immutable once created on
+    // Android 8+. Existing installs had the legacy channel created with the default system sound.
+    internal const val CHANNEL_ID = "echonotes_silent_processing_v2"
+    internal const val LEGACY_CHANNEL_ID = "echonotes_transcription_channel"
     private const val NOTIFICATION_ID_BASE = 2000
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -104,7 +107,7 @@ object BackgroundTranscriptionManager {
             fileStorageManager
         )
 
-        initNotificationChannel(context)
+        ensureSilentNotificationChannel(context)
 
         val initialTitle = if (liveTranscript.isNotBlank() && liveTranscript.length > 5) {
             val firstSentence = liveTranscript.split(Regex("[.!?\\n]")).firstOrNull()?.trim() ?: ""
@@ -429,19 +432,22 @@ object BackgroundTranscriptionManager {
     private val NETWORK_RETRY_DELAYS_MS = longArrayOf(2_000, 4_000, 8_000, 12_000, 20_000)
     private const val TRANSLATION_CHUNK_CHARS = 2_500
 
-    private fun initNotificationChannel(context: Context) {
+    fun ensureSilentNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Transcription & AI Processing",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Notifies when background speech-to-text and AI summaries complete"
+                description = "Silently notifies when background speech-to-text and AI summaries complete"
                 setSound(null, null)
                 enableVibration(false)
+                setShowBadge(false)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             manager?.createNotificationChannel(channel)
+            // Remove the legacy channel that was permanently created with the default system sound.
+            manager?.deleteNotificationChannel(LEGACY_CHANNEL_ID)
         }
     }
 
@@ -457,6 +463,7 @@ object BackgroundTranscriptionManager {
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setSilent(true)
+                .setOnlyAlertOnce(true)
                 .build()
 
             val notificationId = NOTIFICATION_ID_BASE + (noteId.hashCode() and 0x7FFF)

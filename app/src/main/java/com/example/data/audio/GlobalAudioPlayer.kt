@@ -88,10 +88,12 @@ object GlobalAudioPlayer {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
                 setAudioAttributes(attributes)
+                isLooping = false
 
                 setDataSource(context.applicationContext, Uri.fromFile(file))
                 setOnPreparedListener { mp ->
                     val duration = mp.duration.toLong().coerceAtLeast(0L)
+                    mp.isLooping = false
                     _playerState.value = AudioPlayerState(
                         isPlaying = false,
                         currentPositionMs = 0L,
@@ -100,7 +102,12 @@ object GlobalAudioPlayer {
                         currentFilePath = file.absolutePath
                     )
                 }
-                setOnCompletionListener {
+                setOnCompletionListener { mp ->
+                    // Never restart or loop a finished note automatically.
+                    try {
+                        mp.isLooping = false
+                        mp.seekTo(0)
+                    } catch (_: Exception) {}
                     _playerState.value = _playerState.value.copy(
                         isPlaying = false,
                         currentPositionMs = 0L
@@ -182,6 +189,7 @@ object GlobalAudioPlayer {
         mediaPlayer?.let { player ->
             try {
                 if (!player.isPlaying) {
+                    player.isLooping = false
                     requestAudioFocus()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                         try {

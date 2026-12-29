@@ -143,12 +143,16 @@ class LiveSpeechRecognizer(private val context: Context) {
                             return
                         }
 
-                        // For all transient speech pauses and client reconnects, auto-reconnect continuously
+                        // For transient pauses and non-fatal recognizer events, restart listening seamlessly without re-instantiating
                         if (isListening && !isIntentionallyStopped) {
                             scope.launch {
-                                kotlinx.coroutines.delay(100)
+                                kotlinx.coroutines.delay(150)
                                 if (isListening && !isIntentionallyStopped) {
-                                    initNativeRecognizer()
+                                    if (speechRecognizer != null) {
+                                        restartNativeListening()
+                                    } else {
+                                        initNativeRecognizer()
+                                    }
                                 }
                             }
                         }
@@ -218,10 +222,10 @@ class LiveSpeechRecognizer(private val context: Context) {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra("android.speech.extra.DICTATION_MODE", true)
-                // Low-latency latency optimizations
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 100L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 400L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 300L)
+                // Extended silence timeouts for smooth continuous dictation without rapid re-triggering sound effects
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     putExtra(
@@ -338,7 +342,6 @@ class LiveSpeechRecognizer(private val context: Context) {
     fun stopListening(): String {
         isIntentionallyStopped = true
         isListening = false
-
         try {
             speechRecognizer?.stopListening()
             speechRecognizer?.cancel()

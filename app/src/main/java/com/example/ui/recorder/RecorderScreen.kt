@@ -364,10 +364,12 @@ fun RecorderScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = when (uiState.state) {
+                                        RecordingState.IDLE -> "READY"
+                                        RecordingState.COUNTDOWN -> "STARTING"
                                         RecordingState.PAUSED -> "PAUSED"
                                         RecordingState.CONNECTING -> "CONNECTING"
                                         RecordingState.PROCESSING -> "SAVING"
-                                        else -> "RECORDING"
+                                        RecordingState.RECORDING -> "RECORDING"
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -449,7 +451,7 @@ fun RecorderScreen(
                                 )
                             }
                             Text(
-                                text = "Live",
+                                text = if (uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING) "Live" else "Accurate",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = StitchCyan
@@ -461,8 +463,14 @@ fun RecorderScreen(
                                 uiState.currentCaption.isNotBlank() -> uiState.currentCaption
                                 uiState.liveTranscript.isNotBlank() -> uiState.liveTranscript
                                 uiState.partialTranscript.isNotBlank() -> uiState.partialTranscript
-                                uiState.state == RecordingState.RECORDING -> "Listening for live captions and speech..."
-                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING -> "Listening for live captions and speech..."
+                                uiState.state == RecordingState.PAUSED -> "Recording paused."
+                                uiState.state == RecordingState.RECORDING &&
+                                    uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
+                                        "Listening for live captions and speech..."
+                                uiState.state == RecordingState.RECORDING ->
+                                    "Recording in Accurate STT mode. Transcription will run after you finish."
+                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
+                                    "Tap the microphone to start live captions."
                                 else -> "Multi-pass acoustic model buffers audio locally for maximum punctuation and speaker accuracy."
                             },
                             fontSize = 14.sp,

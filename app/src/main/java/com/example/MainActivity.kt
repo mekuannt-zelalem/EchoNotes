@@ -75,6 +75,7 @@ class MainActivity : FragmentActivity() {
 
         ThemeManager.init(applicationContext)
         com.example.data.ai.GeminiAiClient.init(applicationContext)
+        com.example.data.speech.BackgroundTranscriptionManager.ensureSilentNotificationChannel(applicationContext)
 
         // Credentials from a previous Firebase project are invalid here.
         FirebaseAuthManager.getInstance().ensureProjectConsistency(applicationContext)
