@@ -1,25 +1,33 @@
 package com.example.data.repository
 
-import com.example.data.ai.GeminiAiClient
+import android.content.Context
+import android.util.Log
+import com.example.data.ai.HybridAiClient
 import com.example.data.ai.LocalAiAnalyzer
+import com.example.data.local.preferences.UserPreferencesManager
+import com.example.data.speech.TranscriptionEngineFactory
 import com.example.domain.model.AiAnalysisResult
 import com.example.domain.model.SpeechTranscriptionResult
 import com.example.domain.repository.AiIntelligenceRepository
+import kotlinx.coroutines.CancellationException
 import java.io.File
 
-class AiIntelligenceRepositoryImpl(
-    val geminiClient: GeminiAiClient = GeminiAiClient()
-) : AiIntelligenceRepository {
+class AiIntelligenceRepositoryImpl(context: Context) : AiIntelligenceRepository {
+
+    private val appContext = context.applicationContext
+    private val hybridClient = HybridAiClient(appContext)
+    private val preferences = UserPreferencesManager.getInstance(appContext)
+    private val transcriptionEngines = TranscriptionEngineFactory(appContext)
 
     override suspend fun generateAnalysis(
         transcript: String,
         noteTitle: String,
         category: String?
     ): AiAnalysisResult {
-        if (!geminiClient.isApiKeyConfigured()) {
+        if (!hybridClient.isQwenConfigured()) {
             return LocalAiAnalyzer.analyze(transcript, noteTitle)
         }
-        return geminiClient.generateAnalysis(transcript, noteTitle, category)
+        return hybridClient.generateAnalysis(transcript, noteTitle, category)
     }
 
     override suspend fun answerQuestion(
@@ -28,44 +36,44 @@ class AiIntelligenceRepositoryImpl(
         question: String,
         chatHistory: List<Pair<Boolean, String>>
     ): String {
-        if (!geminiClient.isApiKeyConfigured()) {
-            return LocalAiAnalyzer.answerQuestion(transcript, question)
+        if (transcript.isBlank()) {
+            return "There is no transcript text for this note yet."
         }
-        return geminiClient.answerQuestion(transcript, noteTitle, question, chatHistory)
+        if (hybridClient.isQwenConfigured()) {
+            try {
+                return hybridClient.answerQuestion(transcript, noteTitle, question, chatHistory).trim()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w("AiRepository", "Qwen chat failed, using offline note answer", error)
+            }
+        }
+        return LocalAiAnalyzer.answerQuestion(transcript, noteTitle, question, chatHistory)
     }
 
-    override suspend fun transcribeAudioFallback(audioFilePath: String): String {
-        val file = File(audioFilePath)
-        return geminiClient.transcribeAudioFallback(file)
-    }
+    override suspend fun transcribeAudioFallback(audioFilePath: String): String =
+        transcribeAudio(audioFilePath, preferences.getTranscriptionLanguage())
+
+    override suspend fun transcribeAudio(audioFilePath: String, language: String): String =
+        transcriptionEngines.transcribe(File(audioFilePath), language).transcript
 
     override suspend fun transcribeAudioChunk(
         audioFilePath: String,
         preferredLanguage: String,
         startMs: Long,
         endMs: Long
-    ): SpeechTranscriptionResult {
-        return geminiClient.transcribeAudioChunk(
-            audioFile = File(audioFilePath),
-            preferredLanguage = preferredLanguage,
-            startMs = startMs,
-            endMs = endMs
-        )
-    }
+    ): SpeechTranscriptionResult = transcriptionEngines.transcribe(
+        File(audioFilePath), preferredLanguage, startMs, endMs
+    )
 
-    override suspend fun translateText(text: String, targetLanguage: String): String {
-        return geminiClient.translateText(text, targetLanguage)
-    }
+    override suspend fun translateText(text: String, targetLanguage: String): String =
+        hybridClient.translateText(text, targetLanguage)
 
-    override suspend fun testConnection(testKey: String?): Result<String> {
-        return geminiClient.testConnection(testKey)
-    }
+    override suspend fun testConnection(testKey: String?): Result<String> =
+        hybridClient.testConnection()
 
-    override fun getKeySourceDescription(): String {
-        return geminiClient.getActiveKeySourceDescription()
-    }
+    override fun getKeySourceDescription(): String =
+        hybridClient.getActiveKeySourceDescription()
 
-    override fun isKeyConfigured(): Boolean {
-        return geminiClient.isApiKeyConfigured()
-    }
+    override fun isKeyConfigured(): Boolean = hybridClient.isAddisConfigured()
 }

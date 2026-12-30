@@ -246,7 +246,7 @@ class DashboardViewModel(
         if (_audioImportState.value.isImporting) return
         if (!aiRepository.isKeyConfigured()) {
             _audioImportState.value = AudioImportUiState(
-                message = "Configure the Addis Scribe backend in Settings > Hybrid AI before importing Amharic audio.",
+                message = "Add a Gemini API key in Settings before importing audio for transcription.",
                 isError = true
             )
             return
@@ -345,7 +345,7 @@ class DashboardViewModel(
                         if (read < 0) break
                         totalBytes += read
                         if (totalBytes > MAX_IMPORT_BYTES) {
-                            throw IOException("Audio files up to 2 GB are supported. Choose a smaller file.")
+                            throw IOException("Gemini supports audio files up to 2 GB. Choose a smaller file.")
                         }
                         destination.write(buffer, 0, read)
                     }

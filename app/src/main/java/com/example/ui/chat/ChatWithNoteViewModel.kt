@@ -7,6 +7,7 @@ import com.example.domain.model.Note
 import com.example.domain.repository.AiIntelligenceRepository
 import com.example.domain.repository.NoteRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ChatUiState(
     val note: Note? = null,
@@ -95,14 +97,23 @@ class ChatWithNoteViewModel(
 
         viewModelScope.launch {
             try {
+                val transcript = resolveTranscript(note)
+                if (transcript.isBlank()) {
+                    _uiState.update {
+                        it.copy(errorMessage = "This note has no transcript text to chat about yet.")
+                    }
+                    return@launch
+                }
+
                 // Read persisted history before inserting this question so it cannot be sent twice.
                 val history = noteRepository.getChatMessages(note.id).first()
+                    .filter { it.message.isNotBlank() }
                     .map { it.isUser to it.message }
 
                 noteRepository.addChatMessage(note.id, isUser = true, message = query)
 
                 val answer = aiRepository.answerQuestion(
-                    transcript = note.transcript,
+                    transcript = transcript,
                     noteTitle = note.title,
                     question = query,
                     chatHistory = history
@@ -118,6 +129,16 @@ class ChatWithNoteViewModel(
             } finally {
                 _uiState.update { it.copy(isSending = false) }
             }
+        }
+    }
+
+    private suspend fun resolveTranscript(note: Note): String {
+        val inline = note.transcript.trim()
+        if (inline.isNotBlank()) return inline
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                noteRepository.getTranscriptFile(note.id)?.takeIf { it.isFile }?.readText()?.trim().orEmpty()
+            }.getOrDefault("")
         }
     }
 }

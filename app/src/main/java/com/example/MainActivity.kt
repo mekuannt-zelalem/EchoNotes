@@ -80,7 +80,7 @@ class MainActivity : FragmentActivity() {
         handleAuthIntent(intent)
 
         val noteRepository = NoteRepositoryImpl(applicationContext)
-        val aiRepository = AiIntelligenceRepositoryImpl( )
+        val aiRepository = AiIntelligenceRepositoryImpl(applicationContext)
 
         // Refresh Google Drive audio-sync consent silently when the app opens.
         lifecycleScope.launch {
