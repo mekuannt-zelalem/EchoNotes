@@ -23,6 +23,7 @@ interface NoteRepository {
     suspend fun updateActionItem(noteId: String, actionItemId: String, isCompleted: Boolean)
     suspend fun updateActionItemDueDate(noteId: String, actionItemId: String, dueDate: String?)
     suspend fun deleteNote(id: String) // Moves note to trash
+    suspend fun clearAllNotes()
 
     // Trash operations
     fun getDeletedNotes(): Flow<List<Note>>

@@ -43,6 +43,9 @@ import com.example.ui.theme.*
 import com.example.util.BiometricPromptManager
 import com.example.util.BiometricStatus
 import com.example.util.SettingsAuthSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.util.findActivity
 
 @Composable
@@ -90,10 +93,42 @@ fun SettingsScreen(
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
     var activeModelName by remember { mutableStateOf("Qwen3 + Addis Scribe") }
+    val scope = rememberCoroutineScope()
 
     val authViewModel = remember(noteRepository) { AuthViewModel(noteRepository) }
     val currentUser by authViewModel.currentUser.collectAsState()
+
+    if (showClearAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearAllDialog = false },
+            title = { Text("Clear All Notes?", fontWeight = FontWeight.Bold, color = StitchTextPrimary) },
+            text = { Text("This will permanently delete all saved notes and recordings. This action cannot be undone.", color = StitchTextSecondary) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearAllDialog = false
+                        scope.launch(Dispatchers.IO) {
+                            noteRepository.clearAllNotes()
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(context, "All notes cleared successfully.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = StitchRed)
+                ) {
+                    Text("Clear All", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearAllDialog = false }) {
+                    Text("Cancel", color = StitchTextSecondary)
+                }
+            },
+            containerColor = StitchSurface
+        )
+    }
 
     if (showAuthDialog) {
         AuthDialog(
@@ -187,7 +222,8 @@ fun SettingsScreen(
                                 }
                                 Box(modifier = Modifier.weight(1f)) {
                                     StorageAndDataSection(
-                                        onNavigateToTrash = onNavigateToTrash
+                                        onNavigateToTrash = onNavigateToTrash,
+                                        onClearAllNotes = { showClearAllDialog = true }
                                     )
                                 }
                             }
@@ -213,7 +249,8 @@ fun SettingsScreen(
                                 onNavigateToOfflineVoiceModels = { onNavigate(Screen.OfflineVoiceModels.route) }
                             )
                             StorageAndDataSection(
-                                onNavigateToTrash = onNavigateToTrash
+                                onNavigateToTrash = onNavigateToTrash,
+                                onClearAllNotes = { showClearAllDialog = true }
                             )
                         }
                     }
@@ -579,7 +616,8 @@ private fun VoiceAndAiSection(
 
 @Composable
 private fun StorageAndDataSection(
-    onNavigateToTrash: () -> Unit
+    onNavigateToTrash: () -> Unit,
+    onClearAllNotes: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -614,6 +652,15 @@ private fun StorageAndDataSection(
                 icon = Icons.Default.DeleteOutline,
                 title = "Trash Collection",
                 onClick = onNavigateToTrash
+            )
+
+            HorizontalDivider(color = StitchCardOutline, thickness = 1.dp)
+
+            // Clear All Notes Row
+            SettingsRowItem(
+                icon = Icons.Default.DeleteForever,
+                title = "Clear All Notes",
+                onClick = onClearAllNotes
             )
         }
     }

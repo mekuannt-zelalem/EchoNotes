@@ -154,4 +154,7 @@ interface NoteDao {
 
     @Query("DELETE FROM sync_tombstones WHERE noteId = :noteId")
     suspend fun deleteTombstone(noteId: String)
+
+    @Query("DELETE FROM notes")
+    suspend fun clearAllNotes()
 }

@@ -351,6 +351,10 @@ class NoteRepositoryImpl(
         deletedNotes.forEach { deletePermanently(it.id) }
     }
 
+    override suspend fun clearAllNotes() {
+        database.noteDao().clearAllNotes()
+    }
+
     // ---------------------------------------------------------------------
     // Chat
     // ---------------------------------------------------------------------
