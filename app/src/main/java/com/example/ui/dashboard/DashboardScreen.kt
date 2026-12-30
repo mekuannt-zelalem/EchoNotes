@@ -288,7 +288,7 @@ fun DashboardScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Key,
-                            contentDescription = "Hybrid AI Settings",
+                            contentDescription = "Gemini API Key Settings",
                             tint = StitchCyan,
                             modifier = Modifier.size(20.dp)
                         )
@@ -451,7 +451,8 @@ fun DashboardScreen(
                                     !isFailed -> "Transcribing in background"
                                     visibleProcessingTask.status.startsWith("Transcription complete; translation failed") ->
                                         "Transcript ready; translation failed"
-                                    visibleProcessingTask.status.contains("transcription", ignoreCase = true) ->
+                                    visibleProcessingTask.status.startsWith("Cannot reach Google's transcription") ||
+                                        visibleProcessingTask.status.startsWith("transcription failed", ignoreCase = true) ->
                                         "Transcription failed"
                                     else -> "Processing failed"
                                 },
@@ -476,11 +477,6 @@ fun DashboardScreen(
                                 }
                             ) {
                                 Text("Retry", color = StitchCyan, fontSize = 12.sp)
-                            }
-                            TextButton(
-                                onClick = { onNavigate(Screen.OfflineVoiceModels.route) }
-                            ) {
-                                Text("Voice Models", color = StitchCyan, fontSize = 12.sp)
                             }
                             IconButton(
                                 onClick = {
@@ -1213,7 +1209,7 @@ fun EmptyStitchNotesView(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = if (isSearch) "Try searching for a different keyword or tag" else "Tap 'Record Note' to capture lectures, meetings, and ideas with live transcription and open-model AI analysis.",
+                text = if (isSearch) "Try searching for a different keyword or tag" else "Tap 'Record Note' to capture lectures, meetings, and ideas with live transcription and Gemini AI synthesis.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = StitchTextSecondary,
                 modifier = Modifier.padding(horizontal = 24.dp),

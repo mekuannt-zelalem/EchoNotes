@@ -504,7 +504,7 @@ fun NoteDetailScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Key,
-                            contentDescription = "Hybrid AI Settings",
+                            contentDescription = "Gemini API Key Settings",
                             tint = StitchCyan
                         )
                     }

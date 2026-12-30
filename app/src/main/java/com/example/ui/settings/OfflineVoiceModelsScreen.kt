@@ -499,10 +499,11 @@ private fun ModelCard(
                     }
                 }
             }
-            if (!downloadStatusState.error.isNullOrBlank() &&
+            val err = downloadStatusState.error
+            if (!err.isNullOrBlank() &&
                 downloadStatusState.modelId == TranscriptionModels.WHISPER_TINY
             ) {
-                Text(downloadStatusState.error, color = MaterialTheme.colorScheme.error)
+                Text(err, color = MaterialTheme.colorScheme.error)
             }
             if (modelName.startsWith("Shook")) {
                 Text(
