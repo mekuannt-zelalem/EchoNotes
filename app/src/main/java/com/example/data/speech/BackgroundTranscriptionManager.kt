@@ -313,7 +313,7 @@ object BackgroundTranscriptionManager {
                 if (e is CancellationException) throw e
                 Log.e(TAG, "Background processing failed for note: $noteId", e)
                 val failureMessage = if (isNetworkResolutionFailure(e) && currentPhase == "transcription") {
-                    "Cannot reach Google's transcription service. Check internet access and Android Private DNS/VPN settings, then tap Retry."
+                    "Cannot reach the selected transcription service. Check internet access and the Addis proxy URL, or verify the offline model is installed, then tap Retry."
                 } else if (isNetworkResolutionFailure(e)) {
                     "Network error during $currentPhase. Check your connection, then tap Retry."
                 } else {

@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import com.example.data.ai.GeminiAiClient
+import com.example.data.ai.LocalAiAnalyzer
 import com.example.domain.model.AiAnalysisResult
 import com.example.domain.model.SpeechTranscriptionResult
 import com.example.domain.repository.AiIntelligenceRepository
@@ -15,6 +16,9 @@ class AiIntelligenceRepositoryImpl(
         noteTitle: String,
         category: String?
     ): AiAnalysisResult {
+        if (!geminiClient.isApiKeyConfigured()) {
+            return LocalAiAnalyzer.analyze(transcript, noteTitle)
+        }
         return geminiClient.generateAnalysis(transcript, noteTitle, category)
     }
 
@@ -24,6 +28,9 @@ class AiIntelligenceRepositoryImpl(
         question: String,
         chatHistory: List<Pair<Boolean, String>>
     ): String {
+        if (!geminiClient.isApiKeyConfigured()) {
+            return LocalAiAnalyzer.answerQuestion(transcript, question)
+        }
         return geminiClient.answerQuestion(transcript, noteTitle, question, chatHistory)
     }
 

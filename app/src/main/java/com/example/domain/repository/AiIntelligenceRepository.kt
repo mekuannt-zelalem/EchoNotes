@@ -11,6 +11,8 @@ interface AiIntelligenceRepository {
     ): AiAnalysisResult
     suspend fun answerQuestion(transcript: String, noteTitle: String, question: String, chatHistory: List<Pair<Boolean, String>>): String
     suspend fun transcribeAudioFallback(audioFilePath: String): String
+    suspend fun transcribeAudio(audioFilePath: String, language: String): String =
+        transcribeAudioFallback(audioFilePath)
     suspend fun transcribeAudioChunk(
         audioFilePath: String,
         preferredLanguage: String,

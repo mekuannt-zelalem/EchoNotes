@@ -4,60 +4,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
-}
-
-fun findEnvGeminiKey(): String {
-  // 1. Root .env file
-  val rootEnv = rootProject.file(".env")
-  if (rootEnv.exists()) {
-    rootEnv.readLines().forEach { line ->
-      val trimmed = line.trim()
-      if (trimmed.startsWith("GEMINI_API_KEY=") && !trimmed.startsWith("#")) {
-        val raw = trimmed.substringAfter("GEMINI_API_KEY=").trim().trim('"', '\'')
-        if (raw.isNotBlank() && raw != "MY_GEMINI_API_KEY" && raw != "DEFAULT_API_KEY") {
-          return raw
-        }
-      }
-    }
-  }
-
-  // 2. App .env file
-  val appEnv = file(".env")
-  if (appEnv.exists()) {
-    appEnv.readLines().forEach { line ->
-      val trimmed = line.trim()
-      if (trimmed.startsWith("GEMINI_API_KEY=") && !trimmed.startsWith("#")) {
-        val raw = trimmed.substringAfter("GEMINI_API_KEY=").trim().trim('"', '\'')
-        if (raw.isNotBlank() && raw != "MY_GEMINI_API_KEY" && raw != "DEFAULT_API_KEY") {
-          return raw
-        }
-      }
-    }
-  }
-
-  // 3. local.properties
-  val localProps = rootProject.file("local.properties")
-  if (localProps.exists()) {
-    localProps.readLines().forEach { line ->
-      val trimmed = line.trim()
-      if (trimmed.startsWith("GEMINI_API_KEY=") && !trimmed.startsWith("#")) {
-        val raw = trimmed.substringAfter("GEMINI_API_KEY=").trim().trim('"', '\'')
-        if (raw.isNotBlank() && raw != "MY_GEMINI_API_KEY" && raw != "DEFAULT_API_KEY") {
-          return raw
-        }
-      }
-    }
-  }
-
-  // 4. System environment variable
-  val sysEnv = System.getenv("GEMINI_API_KEY")?.trim()?.trim('"', '\'') ?: ""
-  if (sysEnv.isNotBlank() && sysEnv != "MY_GEMINI_API_KEY" && sysEnv != "DEFAULT_API_KEY") {
-    return sysEnv
-  }
-
-  return ""
 }
 
 android {
@@ -73,10 +20,6 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    val localGeminiKey = findEnvGeminiKey()
-    if (localGeminiKey.isNotEmpty()) {
-      buildConfigField("String", "GEMINI_API_KEY", "\"$localGeminiKey\"")
-    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -130,14 +73,6 @@ android {
   }
 }
 
-// Configure the Secrets Gradle Plugin to use .env and .env.example files
-// to match the convention used in Web projects.
-secrets {
-  propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-}
-
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
 // Some unused dependencies are commented out below instead of being removed.
@@ -168,7 +103,6 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   // implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
-  implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)
   implementation(libs.firebase.storage)
@@ -184,6 +118,7 @@ dependencies {
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

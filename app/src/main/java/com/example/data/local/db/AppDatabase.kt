@@ -12,14 +12,21 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         NoteEntity::class,
         RecordingEntity::class,
         ChatMessageEntity::class,
-        SyncTombstoneEntity::class
+        SyncTombstoneEntity::class,
+        FlashcardEntity::class,
+        QuizEntity::class,
+        QuizQuestionEntity::class,
+        StudyBookmarkEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun chatMessageDao(): ChatMessageDao
+    abstract fun flashcardDao(): FlashcardDao
+    abstract fun quizDao(): QuizDao
+    abstract fun studyBookmarkDao(): StudyBookmarkDao
 
     companion object {
         private val MIGRATION_2_3 = object : Migration(2, 3) {
@@ -39,9 +46,6 @@ abstract class AppDatabase : RoomDatabase() {
 
         internal val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Recreate the notes table so the final schema exactly matches Room's
-                // expectations (previous migrations added columns with SQL defaults,
-                // which Room validates strictly). All existing rows are preserved.
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS notes_new (
@@ -107,6 +111,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS flashcards (id TEXT NOT NULL PRIMARY KEY, noteId TEXT NOT NULL, question TEXT NOT NULL, answer TEXT NOT NULL, subject TEXT NOT NULL, difficulty TEXT NOT NULL, isBookmarked INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS quizzes (id TEXT NOT NULL PRIMARY KEY, noteId TEXT NOT NULL, title TEXT NOT NULL, score INTEGER NOT NULL, isCompleted INTEGER NOT NULL, createdAt INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS quiz_questions (id TEXT NOT NULL PRIMARY KEY, quizId TEXT NOT NULL, question TEXT NOT NULL, optionsJson TEXT NOT NULL, correctAnswerIndex INTEGER NOT NULL, explanation TEXT NOT NULL, userAnswerIndex INTEGER NOT NULL)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS study_bookmarks (id TEXT NOT NULL PRIMARY KEY, flashcardId TEXT NOT NULL, noteId TEXT NOT NULL, createdAt INTEGER NOT NULL)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -117,7 +130,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "echonotes_database"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance

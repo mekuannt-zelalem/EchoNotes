@@ -215,6 +215,7 @@ fun NoteCard(
     date: String,
     snippet: String,
     summary: String? = null,
+    category: String = "All",
     onClick: () -> Unit
 ) {
     Card(
@@ -250,6 +251,21 @@ fun NoteCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = StitchTextMuted
                 )
+            }
+
+            if (category.isNotBlank() && !category.equals("All", ignoreCase = true)) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = StitchPurpleContainer
+                ) {
+                    Text(
+                        text = category,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        fontSize = 10.sp,
+                        color = StitchPurpleText,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             if (!summary.isNullOrEmpty()) {

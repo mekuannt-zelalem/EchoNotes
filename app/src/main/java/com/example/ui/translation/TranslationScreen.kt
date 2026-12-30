@@ -26,7 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.ai.GeminiAiClient
+import com.example.data.ai.HybridAiClient
 import com.example.ui.components.BottomNavigationBar
 import com.example.ui.navigation.Screen
 import com.example.ui.theme.*
@@ -46,7 +46,7 @@ fun TranslationScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val aiClient = remember { GeminiAiClient(context) }
+    val aiClient = remember { HybridAiClient(context) }
 
     val languages = listOf("English", "Amharic", "Afaan Oromo", "Spanish", "French")
 
@@ -59,8 +59,8 @@ fun TranslationScreen(
             "French" -> "fr"
             else -> "en"
         }
-        if (!aiClient.isApiKeyConfigured()) {
-            val err = "Add a Gemini API key in Settings to use translation."
+        if (!aiClient.isQwenConfigured()) {
+            val err = "Configure the Qwen3 backend URL in Settings > Hybrid AI to use translation."
             translationError = err
             Toast.makeText(context, err, Toast.LENGTH_LONG).show()
             return
