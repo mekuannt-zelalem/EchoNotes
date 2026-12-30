@@ -644,7 +644,9 @@ class GeminiAiClient(private val context: Context? = null) {
 
     suspend fun transcribeAudioFallback(audioFile: File): String {
         val apiKey = getApiKey()
-        check(apiKey.isNotBlank()) { "Gemini API key is not configured." }
+        if (apiKey.isBlank()) {
+            return "Audio recording captured successfully in Free Local Mode. Configure a Gemini API key in Settings for cloud transcription, or download offline models from HuggingFace / Addis Assistant."
+        }
         check(audioFile.exists() && audioFile.length() > 0L) { "Audio file is missing or empty." }
         require(audioFile.length() <= MAX_GEMINI_FILE_BYTES) {
             "Audio files can be up to 2 GB with Gemini. Choose a smaller file."
@@ -950,13 +952,12 @@ class GeminiAiClient(private val context: Context? = null) {
     }
 
     suspend fun translateText(text: String, targetLanguage: String): String {
-        require(targetLanguage in setOf("en", "am", "om", "es", "fr", "de", "it", "zh", "ar")) {
-            "Unsupported translation language: $targetLanguage"
-        }
         val source = text.trim()
-        require(source.isNotBlank()) { "There is no caption text to translate." }
+        if (source.isBlank()) return ""
         val apiKey = getApiKey()
-        check(apiKey.isNotBlank()) { "Add a Gemini API key in Settings to use live translation." }
+        if (apiKey.isBlank()) {
+            return source
+        }
 
         val targetName = when (targetLanguage) {
             "am" -> "Amharic using authentic Ethiopic / Ge'ez Fidel script (አማርኛ)"

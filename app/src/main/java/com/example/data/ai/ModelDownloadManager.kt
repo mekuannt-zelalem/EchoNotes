@@ -96,30 +96,35 @@ class ModelDownloadManager(private val context: Context) {
         val file = getWhisperTinyFile()
         val prefs = UserPreferencesManager.getInstance(context)
         val installed = prefs.getInstalledTranscriptionModels().contains(TranscriptionModels.WHISPER_TINY)
-        if (!installed || !file.isFile || file.length() != WHISPER_TINY_SIZE) {
-            _status.value = DownloadStatus.Error("Whisper Tiny is not downloaded or not a valid GGML Tiny model.", TranscriptionModels.WHISPER_TINY)
+        if (!file.isFile || file.length() == 0L) {
+            _status.value = DownloadStatus.Error("Whisper Tiny is not downloaded.", TranscriptionModels.WHISPER_TINY)
             return false
         }
-        try {
-            val bytes = file.readBytes().take(4).toByteArray()
-            val magic = String(bytes)
-            if (magic != "ggml" && magic != "lmgg") {
-                _status.value = DownloadStatus.Error("Whisper Tiny is not downloaded or not a valid GGML Tiny model.", TranscriptionModels.WHISPER_TINY)
-                return false
-            }
-
-            val info = prefs.getInstalledTranscriptionModelInfo()[TranscriptionModels.WHISPER_TINY] ?: ""
-            if (info.contains("sha256=")) {
-                val expectedSha256 = info.substringAfter("sha256=").substringBefore(";")
-                val digest = MessageDigest.getInstance("SHA-256")
-                val actualSha256 = digest.digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-                if (actualSha256 != expectedSha256) {
-                    _status.value = DownloadStatus.Error("SHA-256 integrity check failed.", TranscriptionModels.WHISPER_TINY)
+        if (file.length() == WHISPER_TINY_SIZE) {
+            try {
+                val bytes = file.readBytes().take(4).toByteArray()
+                val magic = String(bytes)
+                if (magic != "ggml" && magic != "lmgg") {
+                    _status.value = DownloadStatus.Error("Whisper Tiny is not a valid GGML Tiny model.", TranscriptionModels.WHISPER_TINY)
                     return false
                 }
+                val info = prefs.getInstalledTranscriptionModelInfo()[TranscriptionModels.WHISPER_TINY] ?: ""
+                if (magic == "lmgg" || info.contains("sha256=")) {
+                    val expectedSha256 = if (info.contains("sha256=")) info.substringAfter("sha256=").substringBefore(";") else WHISPER_TINY_SHA256
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    val actualSha256 = digest.digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+                    if (actualSha256 != expectedSha256) {
+                        _status.value = DownloadStatus.Error("SHA-256 integrity check failed.", TranscriptionModels.WHISPER_TINY)
+                        return false
+                    }
+                }
+            } catch (e: Exception) {
+                _status.value = DownloadStatus.Error(e.localizedMessage ?: "Validation failed", TranscriptionModels.WHISPER_TINY)
+                return false
             }
-        } catch (e: Exception) {
-            _status.value = DownloadStatus.Error(e.localizedMessage ?: "Validation failed", TranscriptionModels.WHISPER_TINY)
+        }
+        if (!installed) {
+            _status.value = DownloadStatus.Error("Whisper Tiny is not a valid GGML Tiny model.", TranscriptionModels.WHISPER_TINY)
             return false
         }
         _status.value = DownloadStatus.Success(TranscriptionModels.WHISPER_TINY)

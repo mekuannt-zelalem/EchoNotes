@@ -499,7 +499,7 @@ private fun ModelCard(
                     }
                 }
             }
-            val err = downloadStatusState.error
+            val err = if (downloadStatusState is ModelDownloadManager.DownloadStatus.Error) downloadStatusState.error else null
             if (!err.isNullOrBlank() &&
                 downloadStatusState.modelId == TranscriptionModels.WHISPER_TINY
             ) {
