@@ -23,91 +23,45 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.speech.model.ModelDownloadStatus
+import com.example.data.speech.model.WhisperModelSpec
 import com.example.ui.components.BottomNavigationBar
-import com.example.ui.navigation.Screen
 import com.example.ui.theme.*
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.util.Locale
-
-data class VoiceModelItem(
-    val id: String,
-    val name: String,
-    val sizeMb: Int,
-    val repoUrl: String,
-    val description: String,
-    val tags: List<String>,
-    val version: String = "v2.4"
-)
 
 @Composable
 fun OfflineVoiceModelsScreen(
     currentRoute: String,
     onNavigateBack: () -> Unit,
-    onNavigate: (String) -> Unit = {}
+    onNavigate: (String) -> Unit = {},
+    viewModel: OfflineVoiceModelsViewModel = viewModel()
 ) {
-    var selectedModelId by remember { mutableStateOf("addis-scribe") }
-    var downloadedModels by remember { mutableStateOf(setOf("addis-scribe", "openwhisper-turbo")) }
-    var searchQuery by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf("all") }
-    var downloadingId by remember { mutableStateOf<String?>(null) }
-    var downloadProgress by remember { mutableStateOf(0) }
+    val uiState by viewModel.uiState.collectAsState()
 
-    val coroutineScope = rememberCoroutineScope()
+    val models = uiState.models
+    val selectedModelId = uiState.selectedModelId
+    val statusMap = uiState.statusMap
 
-    val models = listOf(
-        VoiceModelItem(
-            id = "addis-scribe",
-            name = "Addis Scribe Streaming",
-            sizeMb = 420,
-            repoUrl = "huggingface.co/addis-ai/addis-scribe-streaming",
-            description = "Low-latency streaming speech-to-text tuned for Amharic, English, and multilingual code-switching.",
-            tags = listOf("Streaming", "Multilingual"),
-            version = "v2.4"
-        ),
-        VoiceModelItem(
-            id = "openwhisper-turbo",
-            name = "OpenWhisper Large v3 Turbo",
-            sizeMb = 760,
-            repoUrl = "huggingface.co/openai/whisper-large-v3-turbo",
-            description = "High-accuracy 99-language transcription model with fast quantized inference for long lectures and meetings.",
-            tags = listOf("99 Languages", "Q8 Quantized"),
-            version = "v3.0"
-        ),
-        VoiceModelItem(
-            id = "openwhisper-small",
-            name = "OpenWhisper Small",
-            sizeMb = 244,
-            repoUrl = "huggingface.co/openai/whisper-small",
-            description = "Lightweight multilingual model ideal for battery-efficient live captions and quick voice memos.",
-            tags = listOf("Streaming", "Low RAM"),
-            version = "v1.2"
-        ),
-        VoiceModelItem(
-            id = "distil-whisper",
-            name = "Distil-Whisper English v3",
-            sizeMb = 590,
-            repoUrl = "huggingface.co/distil-whisper/distil-large-v3",
-            description = "6x faster distilled English transcription with near-identical word error rate to Whisper Large v3.",
-            tags = listOf("6x Faster", "English"),
-            version = "v3.1"
-        )
-    )
+    val activeModel = models.firstOrNull { it.id == selectedModelId }?.name ?: "Whisper Base Multilingual"
+    val isSelectedModelDownloaded = statusMap[selectedModelId] is ModelDownloadStatus.Downloaded
 
-    val totalDownloadedMb = models.filter { it.id in downloadedModels }.sumOf { it.sizeMb }
-    val storageGb = (totalDownloadedMb / 1000.0)
-    val storagePct = (totalDownloadedMb / 4000.0).toFloat().coerceIn(0f, 1f)
-
-    val activeModel = models.firstOrNull { it.id == selectedModelId }?.name ?: "Addis Scribe Streaming"
+    val totalUsedMb = (uiState.usedStorageBytes / (1024.0 * 1024.0))
+    val availableGb = (uiState.availableStorageBytes / (1024.0 * 1024.0 * 1024.0))
 
     val filteredModels = models.filter { model ->
-        val matchesSearch = model.name.contains(searchQuery, ignoreCase = true) ||
-            model.description.contains(searchQuery, ignoreCase = true) ||
-            model.repoUrl.contains(searchQuery, ignoreCase = true)
-        val matchesFilter = when (activeFilter) {
-            "downloaded" -> model.id in downloadedModels
-            "streaming" -> model.tags.any { it.equals("Streaming", ignoreCase = true) }
-            "multilingual" -> model.tags.any { it.equals("Multilingual", ignoreCase = true) || it.equals("99 Languages", ignoreCase = true) }
+        val matchesSearch = model.name.contains(uiState.searchQuery, ignoreCase = true) ||
+            model.description.contains(uiState.searchQuery, ignoreCase = true) ||
+            model.repoUrl.contains(uiState.searchQuery, ignoreCase = true)
+        val status = statusMap[model.id]
+        val isDownloaded = status is ModelDownloadStatus.Downloaded
+        val matchesFilter = when (uiState.activeFilter) {
+            "downloaded" -> isDownloaded
+            "multilingual" -> model.tags.any {
+                it.contains("Multilingual", ignoreCase = true) ||
+                    it.contains("Languages", ignoreCase = true) ||
+                    it.contains("Amharic", ignoreCase = true)
+            }
             else -> true
         }
         matchesSearch && matchesFilter
@@ -164,7 +118,7 @@ fun OfflineVoiceModelsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Hugging Face Hub · On-Device STT",
+                                text = "Hugging Face Hub · Whisper.cpp GGML",
                                 fontSize = 12.sp,
                                 color = StitchTextSecondary,
                                 maxLines = 1,
@@ -174,7 +128,7 @@ fun OfflineVoiceModelsScreen(
                     }
 
                     IconButton(
-                        onClick = { },
+                        onClick = { viewModel.refreshStorage() },
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
@@ -183,7 +137,7 @@ fun OfflineVoiceModelsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Sync,
-                            contentDescription = "Refresh",
+                            contentDescription = "Refresh Status",
                             tint = StitchTextPrimary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -198,465 +152,526 @@ fun OfflineVoiceModelsScreen(
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .background(StitchBackground),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .background(StitchBackground)
         ) {
-            // Active Model & Local Storage Summary Card
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                    border = BorderStroke(1.dp, StitchCardOutline)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(StitchBackground),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Active Engine & Device Storage Summary Card
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                        border = BorderStroke(1.dp, StitchCardOutline)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF381810)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.GraphicEq,
-                                        contentDescription = null,
-                                        tint = WavelogsAccentOrange,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "ACTIVE VOICE ENGINE",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = StitchTextSecondary,
-                                        letterSpacing = 0.8.sp
-                                    )
-                                    Text(
-                                        text = activeModel,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = StitchTextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF0E293D),
-                                border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.4f))
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(StitchCyan)
-                                    )
-                                    Text(
-                                        text = "Ready",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFBAE6FD)
-                                    )
-                                }
-                            }
-                        }
-
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, StitchCardOutline, RoundedCornerShape(12.dp))
-                                .background(StitchSurfaceVariant, RoundedCornerShape(12.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "On-device model storage",
-                                    fontSize = 13.sp,
-                                    color = StitchTextSecondary
-                                )
-                                Text(
-                                    text = String.format(Locale.getDefault(), "%.2f GB / 4.0 GB", storageGb),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = StitchTextPrimary
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { storagePct },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp)),
-                                color = WavelogsAccentOrange,
-                                trackColor = StitchSurface
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Search Input & Filter Chips
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = {
-                            Text(
-                                text = "Search Hugging Face models...",
-                                color = StitchTextSecondary
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = null,
-                                tint = StitchTextSecondary
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = StitchSurface,
-                            unfocusedContainerColor = StitchSurface,
-                            focusedBorderColor = WavelogsAccentOrange,
-                            unfocusedBorderColor = StitchCardOutline,
-                            focusedTextColor = StitchTextPrimary,
-                            unfocusedTextColor = StitchTextPrimary
-                        ),
-                        singleLine = true
-                    )
-
-                    val filters = listOf("all" to "All Models", "downloaded" to "Downloaded", "streaming" to "Streaming", "multilingual" to "Multilingual")
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(filters) { (key, label) ->
-                            val selected = activeFilter == key
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (selected) WavelogsAccentOrange else StitchSurface,
-                                border = BorderStroke(1.dp, if (selected) WavelogsAccentOrange else StitchCardOutline),
-                                modifier = Modifier.clickable { activeFilter = key }
-                            ) {
-                                Text(
-                                    text = label,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                    fontSize = 13.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) Color.White else StitchTextPrimary
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Model List
-            items(filteredModels, key = VoiceModelItem::id) { model ->
-                val isSelected = model.id == selectedModelId
-                val isDownloaded = model.id in downloadedModels
-                val isDownloading = downloadingId == model.id
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                    border = BorderStroke(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) WavelogsAccentOrange else StitchCardOutline
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(
-                                        text = model.name,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = StitchTextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, false)
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = StitchSurfaceVariant
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF381810)),
+                                        contentAlignment = Alignment.Center
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Default.GraphicEq,
+                                            contentDescription = null,
+                                            tint = WavelogsAccentOrange,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "${model.sizeMb} MB",
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            text = "SELECTED OFFLINE MODEL",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = StitchTextPrimary
+                                            fontWeight = FontWeight.Bold,
+                                            color = StitchTextSecondary,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                        Text(
+                                            text = activeModel,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StitchTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
-                                Text(
-                                    text = model.repoUrl,
-                                    fontSize = 12.sp,
-                                    color = StitchTextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
 
-                        Text(
-                            text = model.description,
-                            fontSize = 14.sp,
-                            color = StitchTextSecondary,
-                            lineHeight = 20.sp
-                        )
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            model.tags.forEach { tag ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = StitchSurfaceVariant
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelectedModelDownloaded) Color(0xFF0E293D) else Color(0xFF381810),
+                                    border = BorderStroke(1.dp, if (isSelectedModelDownloaded) Color(0xFF0284C7).copy(alpha = 0.4f) else WavelogsAccentOrange.copy(alpha = 0.4f))
                                 ) {
-                                    Text(
-                                        text = tag,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        fontSize = 11.sp,
-                                        color = StitchTextSecondary
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelectedModelDownloaded) StitchCyan else WavelogsAccentOrange)
+                                        )
+                                        Text(
+                                            text = if (isSelectedModelDownloaded) "Installed" else "Not Installed",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelectedModelDownloaded) Color(0xFFBAE6FD) else Color(0xFFFFDBCF)
+                                        )
+                                    }
                                 }
                             }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = StitchSurfaceVariant
-                            ) {
-                                Text(
-                                    text = model.version,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    fontSize = 11.sp,
-                                    color = StitchTextSecondary
-                                )
-                            }
-                        }
 
-                        if (isDownloading) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .border(1.dp, StitchCardOutline, RoundedCornerShape(12.dp))
+                                    .background(StitchSurfaceVariant, RoundedCornerShape(12.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = "Downloading from Hugging Face...",
-                                        fontSize = 12.sp,
+                                        text = "Models: ${String.format(Locale.getDefault(), "%.1f MB", totalUsedMb)}",
+                                        fontSize = 13.sp,
                                         color = StitchTextSecondary
                                     )
                                     Text(
-                                        text = "$downloadProgress%",
-                                        fontSize = 12.sp,
+                                        text = String.format(Locale.getDefault(), "Free storage: %.2f GB", availableGb),
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = StitchTextPrimary
                                     )
                                 }
                                 LinearProgressIndicator(
-                                    progress = { downloadProgress / 100f },
+                                    progress = {
+                                        if (uiState.availableStorageBytes > 0) {
+                                            (uiState.usedStorageBytes.toFloat() / (uiState.usedStorageBytes + uiState.availableStorageBytes)).coerceIn(0f, 1f)
+                                        } else 0f
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
                                     color = WavelogsAccentOrange,
-                                    trackColor = StitchSurfaceVariant
+                                    trackColor = StitchSurface
                                 )
+                                uiState.errorMessage?.let { error ->
+                                    Text(
+                                        text = error,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
                             }
                         }
+                    }
+                }
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(StitchCardOutline)
+                // Search Input & Filter Chips
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = { viewModel.setSearchQuery(it) },
+                            placeholder = {
+                                Text(
+                                    text = "Search Hugging Face models...",
+                                    color = StitchTextSecondary
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = StitchTextSecondary
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = StitchSurface,
+                                unfocusedContainerColor = StitchSurface,
+                                focusedBorderColor = WavelogsAccentOrange,
+                                unfocusedBorderColor = StitchCardOutline,
+                                focusedTextColor = StitchTextPrimary,
+                                unfocusedTextColor = StitchTextPrimary
+                            ),
+                            singleLine = true
                         )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        val filters = listOf("all" to "All Models", "downloaded" to "Downloaded", "multilingual" to "Multilingual")
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            // Status label
+                            items(filters) { (key, label) ->
+                                val selected = uiState.activeFilter == key
+                                Surface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = if (selected) WavelogsAccentOrange else StitchSurface,
+                                    border = BorderStroke(1.dp, if (selected) WavelogsAccentOrange else StitchCardOutline),
+                                    modifier = Modifier.clickable { viewModel.setActiveFilter(key) }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else StitchTextPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+
+
+                // Model List
+                items(filteredModels, key = WhisperModelSpec::id) { model ->
+                    val isSelected = model.id == selectedModelId
+                    val status = statusMap[model.id] ?: ModelDownloadStatus.NotDownloaded
+                    val isDownloaded = status is ModelDownloadStatus.Downloaded
+                    val isDownloading = status is ModelDownloadStatus.Downloading
+                    val isFailed = status is ModelDownloadStatus.Failed
+                    val canDelete = isDownloaded ||
+                        (status as? ModelDownloadStatus.Failed)?.hasLocalFile == true
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                        border = BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) WavelogsAccentOrange else StitchCardOutline
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
                             ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = WavelogsAccentOrange,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = model.name,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = StitchTextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, false)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = StitchSurfaceVariant
+                                        ) {
+                                            Text(
+                                                text = String.format(
+                                                    Locale.getDefault(),
+                                                    "%.1f MB",
+                                                    ((status as? ModelDownloadStatus.Downloaded)?.sizeBytes
+                                                        ?: model.sizeBytes) / (1024.0 * 1024.0)
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = StitchTextPrimary
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = "Selected",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = WavelogsAccentOrange
+                                        text = model.repoUrl,
+                                        fontSize = 12.sp,
+                                        color = StitchTextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                } else if (isDownloaded) {
-                                    Icon(
-                                        imageVector = Icons.Default.OfflinePin,
-                                        contentDescription = null,
-                                        tint = StitchTextSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                }
+                            }
+
+                            Text(
+                                text = model.description,
+                                fontSize = 14.sp,
+                                color = StitchTextSecondary,
+                                lineHeight = 20.sp
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                model.tags.forEach { tag ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = StitchSurfaceVariant
+                                    ) {
+                                        Text(
+                                            text = tag,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            fontSize = 11.sp,
+                                            color = StitchTextSecondary
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = StitchSurfaceVariant
+                                ) {
                                     Text(
-                                        text = "Downloaded",
-                                        fontSize = 13.sp,
-                                        color = StitchTextSecondary
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.CloudQueue,
-                                        contentDescription = null,
-                                        tint = StitchTextSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = "Not Downloaded",
-                                        fontSize = 13.sp,
+                                        text = model.license,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        fontSize = 11.sp,
                                         color = StitchTextSecondary
                                     )
                                 }
                             }
 
+                            if (status is ModelDownloadStatus.Downloading) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        val dlMb = (status.bytesDownloaded / (1024.0 * 1024.0))
+                                        val totalMb = (status.totalBytes / (1024.0 * 1024.0))
+                                        Text(
+                                            text = String.format(Locale.getDefault(), "Downloading: %.1f MB / %.1f MB", dlMb, totalMb),
+                                            fontSize = 12.sp,
+                                            color = StitchTextSecondary
+                                        )
+                                        Text(
+                                            text = "${status.progressPercent}%",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = WavelogsAccentOrange
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { status.progressPercent / 100f },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                        color = WavelogsAccentOrange,
+                                        trackColor = StitchSurfaceVariant
+                                    )
+                                }
+                            } else if (isFailed && status is ModelDownloadStatus.Failed) {
+                                Text(
+                                    text = status.errorMessage,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(vertical = 2.dp)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(StitchCardOutline)
+                            )
+
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (isDownloaded && !isSelected) {
-                                    IconButton(
-                                        onClick = {
-                                            downloadedModels = downloadedModels - model.id
-                                            if (selectedModelId == model.id) {
-                                                selectedModelId = downloadedModels.firstOrNull() ?: "addis-scribe"
-                                            }
-                                        },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
+                                // Status label
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isSelected) {
                                         Icon(
-                                            imageVector = Icons.Default.DeleteOutline,
-                                            contentDescription = "Delete model",
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = WavelogsAccentOrange,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Selected Model",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = WavelogsAccentOrange
+                                        )
+                                    } else if (isDownloaded) {
+                                        Icon(
+                                            imageVector = Icons.Default.OfflinePin,
+                                            contentDescription = null,
                                             tint = StitchTextSecondary,
                                             modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Downloaded",
+                                            fontSize = 13.sp,
+                                            color = StitchTextSecondary
+                                        )
+                                    } else if (isDownloading) {
+                                        Icon(
+                                            imageVector = Icons.Default.Download,
+                                            contentDescription = null,
+                                            tint = WavelogsAccentOrange,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Downloading...",
+                                            fontSize = 13.sp,
+                                            color = WavelogsAccentOrange,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.CloudQueue,
+                                            contentDescription = null,
+                                            tint = StitchTextSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Not Downloaded",
+                                            fontSize = 13.sp,
+                                            color = StitchTextSecondary
                                         )
                                     }
                                 }
 
-                                if (isSelected) {
-                                    Button(
-                                        onClick = { },
-                                        enabled = false,
-                                        shape = RoundedCornerShape(20.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = WavelogsAccentOrange,
-                                            disabledContainerColor = WavelogsAccentOrange
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Selected", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (canDelete) {
+                                        IconButton(
+                                            onClick = { viewModel.requestDeleteModel(model.id) },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DeleteOutline,
+                                                contentDescription = "Delete model",
+                                                tint = StitchTextSecondary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
-                                } else if (isDownloaded) {
-                                    Button(
-                                        onClick = { selectedModelId = model.id },
-                                        shape = RoundedCornerShape(20.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = StitchSurfaceVariant,
-                                            contentColor = StitchTextPrimary
-                                        ),
-                                        border = BorderStroke(1.dp, StitchCardOutline),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        Text("Set Selected", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            downloadingId = model.id
-                                            downloadProgress = 0
-                                            coroutineScope.launch {
-                                                for (p in 20..100 step 20) {
-                                                    delay(250L)
-                                                    downloadProgress = p
-                                                }
-                                                downloadedModels = downloadedModels + model.id
-                                                downloadingId = null
-                                            }
-                                        },
-                                        enabled = !isDownloading,
-                                        shape = RoundedCornerShape(20.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = StitchSurfaceVariant,
-                                            contentColor = StitchTextPrimary
-                                        ),
-                                        border = BorderStroke(1.dp, StitchCardOutline),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                                    ) {
-                                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Download", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+
+                                    if (isDownloading) {
+                                        Button(
+                                            onClick = { viewModel.cancelDownload(model.id) },
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = StitchSurfaceVariant,
+                                                contentColor = StitchTextPrimary
+                                            ),
+                                            border = BorderStroke(1.dp, StitchCardOutline),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Close, contentDescription = null, tint = StitchTextPrimary, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Cancel", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    } else if (isFailed) {
+                                        Button(
+                                            onClick = { viewModel.startDownload(model.id) },
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = WavelogsAccentOrange,
+                                                contentColor = Color.White
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Refresh, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Retry", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    } else if (!isDownloaded) {
+                                        Button(
+                                            onClick = { viewModel.startDownload(model.id) },
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = WavelogsAccentOrange,
+                                                contentColor = Color.White
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Download", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    } else if (isSelected) {
+                                        Button(
+                                            onClick = { },
+                                            enabled = false,
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = WavelogsAccentOrange,
+                                                disabledContainerColor = WavelogsAccentOrange
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Active Engine", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = { viewModel.setSelectedModel(model.id) },
+                                            shape = RoundedCornerShape(20.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = StitchSurfaceVariant,
+                                                contentColor = StitchTextPrimary
+                                            ),
+                                            border = BorderStroke(1.dp, StitchCardOutline),
+                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                                        ) {
+                                            Text("Set Active", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        }
                                     }
                                 }
                             }
@@ -665,8 +680,41 @@ fun OfflineVoiceModelsScreen(
                 }
             }
 
-            item {
-                Spacer(modifier = Modifier.height(40.dp))
+            // Deletion Confirmation Dialog
+            if (uiState.deleteConfirmationModelId != null) {
+                val modelToDelete = models.firstOrNull { it.id == uiState.deleteConfirmationModelId }
+                AlertDialog(
+                    onDismissRequest = { viewModel.dismissDeleteDialog() },
+                    title = {
+                        Text(
+                            text = "Delete Voice Model?",
+                            fontWeight = FontWeight.Bold,
+                            color = StitchTextPrimary
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Are you sure you want to delete ${modelToDelete?.name ?: "this model"} (${modelToDelete?.sizeMb ?: 0} MB) from device storage? You can re-download it from Hugging Face anytime.",
+                            color = StitchTextSecondary,
+                            fontSize = 14.sp
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { viewModel.confirmDeleteModel() },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { viewModel.dismissDeleteDialog() }) {
+                            Text("Cancel", color = StitchTextPrimary)
+                        }
+                    },
+                    containerColor = StitchSurface,
+                    shape = RoundedCornerShape(20.dp)
+                )
             }
         }
     }

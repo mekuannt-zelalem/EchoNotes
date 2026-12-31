@@ -7,4 +7,5 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="echonotes_user_prefs.xml"/>
+    <exclude domain="file" path="models/"/>
 </full-backup-content>

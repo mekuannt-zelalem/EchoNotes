@@ -16,3 +16,18 @@
 local.properties
 .env
 debug.keystore
+
+# Android and Gradle generated files
+**/build/
+**/.cxx/
+**/.externalNativeBuild/
+**/intermediates/
+**/outputs/
+**/generated/
+
+# Generated development artifacts
+.artifacts/
+
+# Standalone experimental projects and temporary source
+/addis_scribe_poc/
+/temp_whisper/

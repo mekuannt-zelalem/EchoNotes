@@ -63,6 +63,7 @@ fun findEnvGeminiKey(): String {
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
+  ndkVersion = "30.0.16248370"
 
   defaultConfig {
     applicationId = "com.aistudio.echonotes.kzvbx"
@@ -73,9 +74,26 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+    externalNativeBuild {
+      cmake {
+        cppFlags += "-O3 -DGGML_USE_ACCELERATE=0"
+        arguments += listOf("-DANDROID_STL=c++_shared")
+      }
+    }
+    ndk {
+      abiFilters.addAll(setOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+    }
+
     val localGeminiKey = findEnvGeminiKey()
     if (localGeminiKey.isNotEmpty()) {
       buildConfigField("String", "GEMINI_API_KEY", "\"$localGeminiKey\"")
+    }
+  }
+
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp_native/CMakeLists.txt")
+      version = "3.22.1"
     }
   }
 

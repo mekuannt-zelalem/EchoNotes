@@ -20,6 +20,9 @@ import com.example.data.local.files.PendingRecordingRecovery
 import com.example.data.speech.DeepgramLiveTranscriber
 import com.example.data.speech.LiveSpeechRecognizer
 import com.example.data.speech.TranscriptTextMerger
+import com.example.data.speech.addis.AddisScribeModelSpec
+import com.example.data.speech.model.ModelDownloadManager
+import com.example.data.speech.model.WhisperModelSpec
 import com.example.data.speech.VoiceCommand
 import com.example.data.speech.VoiceCommandParser
 import com.example.domain.model.Note
@@ -27,6 +30,8 @@ import com.example.domain.model.SubtitleCue
 import com.example.domain.repository.AiIntelligenceRepository
 import com.example.domain.repository.NoteRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -58,7 +63,8 @@ enum class RecordingState {
 
 enum class TranscriptionMode {
     LIVE_STREAMING,
-    ACCURATE_STT
+    ACCURATE_STT,
+    OFFLINE_WHISPER
 }
 
 data class RecorderUiState(
@@ -81,6 +87,8 @@ data class RecorderUiState(
     val translationLanguage: String = "en",
     val translatedTranscript: String = "",
     val translatedPartialTranscript: String = "",
+    val offlineWhisperModelName: String = "Whisper Base Multilingual",
+    val offlineWhisperModelInstalled: Boolean = false,
     val pendingRecording: PendingRecording? = null,
     val savingProgress: Int = 0
 ) {
@@ -122,14 +130,19 @@ class RecorderViewModel(
     private val liveAudioChunks = Channel<LiveChunkWork>(Channel.UNLIMITED)
     private val translationWork = Channel<TranslationWork>(Channel.UNLIMITED)
     private val preferences = UserPreferencesManager.getInstance(context)
+    private val modelDownloadManager = ModelDownloadManager.getInstance(context)
     private val recordingRecovery = PendingRecordingRecovery(context)
+    private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _uiState = MutableStateFlow(RecorderUiState())
     val uiState: StateFlow<RecorderUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
+    private var offlineModelCheckJob: Job? = null
     private var currentNoteId: String = ""
     private var currentAudioFile: File? = null
+    private var currentWhisperModelId: String? = null
+    private var currentWhisperLanguage: String = "auto"
     private var isUsingCloudLiveCapture = false
     @Volatile private var isUsingDeepgram = false
     private var autoDetectCaptionLanguage = false
@@ -149,9 +162,23 @@ class RecorderViewModel(
             liveCaptionProvider = preferences.getLiveCaptionProvider(),
             translationEnabled = preferences.isLiveTranslationEnabled(),
             translationLanguage = preferences.getTranslationLanguage(),
+            offlineWhisperModelName = selectedOfflineModelName(),
+            offlineWhisperModelInstalled = modelDownloadManager.isModelDownloaded(
+                modelDownloadManager.getSelectedModelId()
+            ),
             countdownSeconds = savedCountdown,
             pendingRecording = recordingRecovery.getPending()
         )
+        viewModelScope.launch {
+            modelDownloadManager.statusMap.collect {
+                _uiState.value = _uiState.value.copy(
+                    offlineWhisperModelName = selectedOfflineModelName(),
+                    offlineWhisperModelInstalled = modelDownloadManager.isModelDownloaded(
+                        modelDownloadManager.getSelectedModelId()
+                    )
+                )
+            }
+        }
         viewModelScope.launch {
             liveSpeechRecognizer.liveTranscript.collect { transcript ->
                 if (transcript.isNotBlank()) {
@@ -363,7 +390,8 @@ class RecorderViewModel(
 
     fun uploadAndTranscribe(uri: Uri) {
         if (_uiState.value.state != RecordingState.IDLE) return
-        if (!aiRepository.isKeyConfigured()) {
+        val offlineWhisper = _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
+        if (!offlineWhisper && !aiRepository.isKeyConfigured()) {
             _uiState.value = _uiState.value.copy(statusMessage = "Add a Gemini API key in Settings before uploading audio.")
             return
         }
@@ -427,6 +455,58 @@ class RecorderViewModel(
 
                 val audioFile = uploadedFile ?: throw IllegalStateException("The selected audio file could not be saved.")
                 val fileMb = (audioFile.length() / (1024 * 1024)).coerceAtLeast(1)
+                if (offlineWhisper) {
+                    val modelId = modelDownloadManager.getSelectedModelId()
+                    val modelFile = modelDownloadManager.getVerifiedModelFile(modelId)
+                        ?: throw IllegalStateException(
+                            "The selected Whisper model is missing or failed integrity verification. " +
+                                "Download it in Settings > Offline voice models."
+                        )
+                    require(modelFile.isFile && modelFile.length() > 0L) {
+                        "The selected Whisper model file is unavailable."
+                    }
+                    val language = _uiState.value.subtitleLanguage
+                    if (language !in setOf("auto", "en", "am")) {
+                        throw IllegalArgumentException(
+                            "Offline Whisper supports automatic detection, English, and Amharic."
+                        )
+                    }
+
+                    val duration = withContext(Dispatchers.IO) { mediaDurationSeconds(audioFile) } ?: 0L
+                    val title = "Imported ${audioFile.extension.uppercase(Locale.ROOT)} Voice Note"
+                    val initialNote = Note(
+                        id = noteId,
+                        title = title,
+                        transcript = "",
+                        audioFilePath = audioFile.absolutePath,
+                        durationSeconds = duration,
+                        category = _uiState.value.selectedCategory,
+                        timestamp = System.currentTimeMillis(),
+                        transcriptionStatus = "PENDING"
+                    )
+                    noteRepository.saveNote(initialNote)
+                    com.example.data.speech.BackgroundTranscriptionManager.startBackgroundTranscription(
+                        context = context,
+                        noteId = noteId,
+                        durationSeconds = duration,
+                        category = _uiState.value.selectedCategory,
+                        liveTranscript = "",
+                        audioFilePath = audioFile.absolutePath,
+                        offlineWhisperModelId = modelId,
+                        offlineWhisperLanguage = language,
+                        noteRepository = noteRepository,
+                        aiRepository = aiRepository,
+                        fileStorageManager = fileStorageManager
+                    )
+                    _uiState.value = _uiState.value.copy(
+                        state = RecordingState.IDLE,
+                        durationSeconds = duration,
+                        liveTranscript = "",
+                        statusMessage = "Offline Whisper transcription is processing.",
+                        completedNoteId = noteId
+                    )
+                    return@launch
+                }
                 _uiState.value = _uiState.value.copy(
                     statusMessage = if (audioFile.length() > 20L * 1024L * 1024L) {
                         "Uploading & processing $fileMb MB audio file with Gemini AI..."
@@ -720,11 +800,73 @@ class RecorderViewModel(
         }
     }
 
-    private fun startRecordingInternal() {
+    private fun selectedOfflineModelName(): String {
+        val selectedId = modelDownloadManager.getSelectedModelId()
+        if (selectedId == AddisScribeModelSpec.MODEL_ID) {
+            return AddisScribeModelSpec.CURRENT.name
+        }
+        return selectedWhisperModelSpec()?.name ?: "Whisper Base Multilingual"
+    }
+
+    private fun selectedWhisperModelSpec(): WhisperModelSpec? =
+        WhisperModelSpec.findById(modelDownloadManager.getSelectedModelId())
+
+    private fun startRecordingInternal(verifiedOfflineModelId: String? = null) {
+        if (_uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER &&
+            verifiedOfflineModelId == null
+        ) {
+            val modelId = modelDownloadManager.getSelectedModelId()
+            val language = _uiState.value.subtitleLanguage
+            if (language !in setOf("auto", "en", "am")) {
+                _uiState.value = _uiState.value.copy(
+                    state = RecordingState.IDLE,
+                    countdownRemaining = 0,
+                    statusMessage = "Offline Whisper supports automatic detection, English, and Amharic. Change the subtitle language in Settings."
+                )
+                return
+            }
+            currentAudioFile = null
+            currentWhisperModelId = null
+            _uiState.value = _uiState.value.copy(
+                state = RecordingState.CONNECTING,
+                statusMessage = "Checking installed Whisper model..."
+            )
+            offlineModelCheckJob?.cancel()
+            offlineModelCheckJob = viewModelScope.launch {
+                try {
+                    val installedFile = modelDownloadManager.getVerifiedModelFile(modelId)
+                    if (_uiState.value.state != RecordingState.CONNECTING) return@launch
+                    if (installedFile == null) {
+                        _uiState.value = _uiState.value.copy(
+                            state = RecordingState.IDLE,
+                            statusMessage = "The selected Whisper model is not installed or failed its integrity check. Download it from Settings > Offline voice models."
+                        )
+                        return@launch
+                    }
+                    currentWhisperModelId = modelId
+                    currentWhisperLanguage = language
+                    startRecordingInternal(verifiedOfflineModelId = modelId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (_uiState.value.state == RecordingState.CONNECTING) {
+                        _uiState.value = _uiState.value.copy(
+                            state = RecordingState.IDLE,
+                            statusMessage = "Could not verify the selected Whisper model: ${e.localizedMessage ?: "Check the model file and available storage."}"
+                        )
+                    }
+                } finally {
+                    offlineModelCheckJob = null
+                }
+            }
+            return
+        }
+
         // Stop any audio playing in the app immediately
         GlobalAudioPlayer.stopAndRelease()
 
         val isLiveMode = _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING
+        val isOfflineWhisper = _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
         val preferredProvider = preferences.getLiveCaptionProvider()
         val subtitleLanguage = _uiState.value.subtitleLanguage
         val geminiAvailable = !isLiveMode || aiRepository.isKeyConfigured()
@@ -747,6 +889,7 @@ class RecorderViewModel(
             deepgramAvailable
         isConnectingAutoDeepgram = false
         val selectedProvider = when {
+            isOfflineWhisper -> "whisper"
             !isLiveMode -> "android"
             preferredProvider == "deepgram" && deepgramAvailable -> "deepgram"
             preferredProvider == "gemini" && geminiAvailable -> "gemini"
@@ -758,6 +901,7 @@ class RecorderViewModel(
             else -> "android"
         }
         val providerFallbackMessage = when {
+            isOfflineWhisper -> null
             selectedProvider == "android" ->
                 "Using the on-device Android speech recognizer. No API key is required."
             autoDetectCaptionLanguage ->
@@ -840,9 +984,27 @@ class RecorderViewModel(
             return
         }
 
+        if (isOfflineWhisper) {
+            if (!audioRecorder.startRecording(currentAudioFile!!)) {
+                currentAudioFile?.delete()
+                currentWhisperModelId = null
+                _uiState.value = _uiState.value.copy(
+                    state = RecordingState.IDLE,
+                    statusMessage = "Could not access microphone."
+                )
+                return
+            }
+            beginRecordingUi("Recording locally. Whisper will transcribe after you stop.")
+            return
+        }
+
         if (isLiveMode && selectedProvider == "android") {
             if (!audioRecorder.startRecording(currentAudioFile!!)) {
-                _uiState.value = _uiState.value.copy(statusMessage = "Could not access microphone.")
+                currentAudioFile?.delete()
+                _uiState.value = _uiState.value.copy(
+                    state = RecordingState.IDLE,
+                    statusMessage = "Could not access microphone."
+                )
                 return
             }
             liveSpeechRecognizer.startListening(subtitleLanguage)
@@ -1138,6 +1300,8 @@ class RecorderViewModel(
             state = RecordingState.RECORDING,
             statusMessage = if (isUsingCloudLiveCapture) {
                 "Listening. Live captions will appear shortly..."
+            } else if (_uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER) {
+                "Recording locally. Whisper will transcribe after you stop."
             } else {
                 "Recording high-fidelity audio..."
             }
@@ -1157,6 +1321,10 @@ class RecorderViewModel(
         val category = _uiState.value.selectedCategory
         val reminderAtMillis = pendingReminderAtMillis
         val commandsToRemove = spokenCommandPhrases.toList()
+        val offlineWhisperModelId = currentWhisperModelId.takeIf {
+            _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
+        }
+        val offlineWhisperLanguage = currentWhisperLanguage
         val usingCloudLiveCapture = isUsingCloudLiveCapture
         val usingNativeLiveSpeech = _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
             _uiState.value.liveCaptionProvider == "android"
@@ -1166,7 +1334,7 @@ class RecorderViewModel(
             statusMessage = "Saving recording (0%)..."
         )
 
-        viewModelScope.launch {
+        persistenceScope.launch {
             _uiState.value = _uiState.value.copy(savingProgress = 20, statusMessage = "Stopping audio capture (20%)...")
             val nativeTranscript = if (usingNativeLiveSpeech) {
                 liveSpeechRecognizer.stopListening()
@@ -1236,6 +1404,8 @@ class RecorderViewModel(
                 liveTranscript = finalLiveTranscript,
                 spokenCommands = commandsToRemove,
                 audioFilePath = audioFile.absolutePath,
+                offlineWhisperModelId = offlineWhisperModelId,
+                offlineWhisperLanguage = offlineWhisperLanguage,
                 noteRepository = noteRepository,
                 aiRepository = aiRepository,
                 fileStorageManager = fileStorageManager
@@ -1273,11 +1443,32 @@ class RecorderViewModel(
     }
 
     fun cancelRecording() {
+        if (_uiState.value.state == RecordingState.CONNECTING &&
+            _uiState.value.statusMessage.startsWith("Checking installed Whisper model")
+        ) {
+            offlineModelCheckJob?.cancel()
+            offlineModelCheckJob = null
+            currentWhisperModelId = null
+            _uiState.value = _uiState.value.copy(
+                state = RecordingState.IDLE,
+                statusMessage = "Ready"
+            )
+            return
+        }
+        if (_uiState.value.state == RecordingState.COUNTDOWN) {
+            countdownJob?.cancel()
+            countdownJob = null
+            _uiState.value = _uiState.value.copy(
+                state = RecordingState.IDLE,
+                countdownRemaining = 0,
+                statusMessage = "Ready"
+            )
+            return
+        }
         if (_uiState.value.state !in setOf(
                 RecordingState.CONNECTING,
                 RecordingState.RECORDING,
-                RecordingState.PAUSED,
-                RecordingState.PROCESSING
+                RecordingState.PAUSED
             )
         ) return
         timerJob?.cancel()
@@ -1294,6 +1485,8 @@ class RecorderViewModel(
             audioRecorder.stopRecording()
         }
         currentAudioFile?.delete()
+        currentAudioFile = null
+        currentWhisperModelId = null
         recordingRecovery.clear()
         _uiState.value = RecorderUiState(
             subtitleLanguage = preferences.getSubtitleLanguage(),

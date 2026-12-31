@@ -51,6 +51,7 @@ class UserPreferencesManager(context: Context) {
         private const val KEY_INTERFACE_SCALE = "interface_scale"
         private const val KEY_BATTERY_SAVER_ENABLED = "battery_saver_enabled"
         private const val KEY_ANIMATION_MODE = "animation_mode"
+        private const val KEY_OFFLINE_WHISPER_MODEL = "offline_whisper_model"
 
         @Volatile
         private var instance: UserPreferencesManager? = null
@@ -245,5 +246,11 @@ class UserPreferencesManager(context: Context) {
     fun setAnimationMode(mode: AppAnimationMode) {
         prefs.edit().putString(KEY_ANIMATION_MODE, mode.preferenceValue).apply()
         _animationMode.value = mode
+    }
+
+    fun getOfflineWhisperModel(): String = prefs.getString(KEY_OFFLINE_WHISPER_MODEL, "whisper-base") ?: "whisper-base"
+
+    fun setOfflineWhisperModel(modelId: String) {
+        prefs.edit().putString(KEY_OFFLINE_WHISPER_MODEL, modelId).apply()
     }
 }
