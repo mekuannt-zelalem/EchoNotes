@@ -1,4 +1,4 @@
-package com.example.ui.recorder
+﻿package com.example.ui.recorder
 
 import android.content.Context
 import android.content.ActivityNotFoundException
@@ -82,7 +82,7 @@ data class RecorderUiState(
     val statusMessage: String = "",
     val completedNoteId: String? = null,
     val subtitleLanguage: String = "auto",
-    val liveCaptionProvider: String = "gemini",
+    val liveCaptionProvider: String = "addis",
     val translationEnabled: Boolean = false,
     val translationLanguage: String = "en",
     val translatedTranscript: String = "",
@@ -227,7 +227,7 @@ class RecorderViewModel(
                             }
                             if (!aiRepository.isKeyConfigured()) {
                                 _uiState.value = _uiState.value.copy(
-                                    statusMessage = "Add a Gemini API key in Settings to use live captions."
+                                    statusMessage = "No speech provider is configured. Addis Scribe has no supported Android runtime in this build; configure the legacy Addis Scribe provider or choose a supported live provider."
                                 )
                                 continue
                             }
@@ -248,7 +248,7 @@ class RecorderViewModel(
                                         "am" -> {
                                             autoDetectCaptionLanguage = false
                                             _uiState.value = _uiState.value.copy(
-                                                statusMessage = "Amharic detected. Using Gemini for live captions."
+                                                statusMessage = "Amharic detected. Using Addis Scribe for live captions."
                                             )
                                         }
                                         "en" -> switchAutoDetectedEnglishToDeepgram()
@@ -287,10 +287,10 @@ class RecorderViewModel(
                         } catch (e: Exception) {
                             val statusMessage = when (e) {
                                 is HttpException -> when (e.code()) {
-                                    429 -> "Gemini is rate-limiting captions or the API quota is exhausted. Wait briefly and check Gemini API usage/billing."
-                                    403 -> "Gemini rejected the API key. Check the key and its Gemini API access in Settings."
-                                    404 -> "No available Gemini transcription model was found for this API key."
-                                    else -> "Gemini request failed (HTTP ${e.code()}). Check your connection and API settings."
+                                    429 -> "The Addis Scribe backend is rate-limiting requests. Wait briefly and retry."
+                                    403 -> "The Addis Scribe backend rejected the request. Check its server configuration."
+                                    404 -> "The Addis Scribe model is not available on the configured backend."
+                                    else -> "Addis Scribe request failed (HTTP ${e.code()}). Check your backend URL and server status."
                                 }
                                 else -> "Live caption failed: ${e.localizedMessage ?: "Check your connection."}"
                             }
@@ -349,7 +349,7 @@ class RecorderViewModel(
                                     fallBackToOriginalAfterTranslationLimit()
                                 } else {
                                     _uiState.value = _uiState.value.copy(
-                                        statusMessage = "Translation failed: ${e.localizedMessage ?: "Check the Gemini API key and connection."}"
+                                        statusMessage = "Translation failed: ${e.localizedMessage ?: "Check the Addis Scribe backend URL and server status."}"
                                     )
                                 }
                             }
@@ -392,7 +392,9 @@ class RecorderViewModel(
         if (_uiState.value.state != RecordingState.IDLE) return
         val offlineWhisper = _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
         if (!offlineWhisper && !aiRepository.isKeyConfigured()) {
-            _uiState.value = _uiState.value.copy(statusMessage = "Add a Gemini API key in Settings before uploading audio.")
+            _uiState.value = _uiState.value.copy(
+                statusMessage = "Imported-audio transcription is unavailable: Addis Scribe has no supported Android runtime in this build, and the legacy Addis Scribe provider is not configured."
+            )
             return
         }
 
@@ -439,7 +441,7 @@ class RecorderViewModel(
                                     if (read < 0) break
                                     totalBytes += read
                                     if (totalBytes > MAX_UPLOADED_AUDIO_BYTES) {
-                                        throw IllegalArgumentException("Gemini supports audio files up to 2 GB. Select a smaller file.")
+                                        throw IllegalArgumentException("Addis Scribe supports audio files up to 2 GB. Select a smaller file.")
                                     }
                                     output.write(buffer, 0, read)
                                 }
@@ -509,7 +511,7 @@ class RecorderViewModel(
                 }
                 _uiState.value = _uiState.value.copy(
                     statusMessage = if (audioFile.length() > 20L * 1024L * 1024L) {
-                        "Uploading & processing $fileMb MB audio file with Gemini AI..."
+                        "Uploading & processing $fileMb MB audio file with Addis Scribe AI..."
                     } else {
                         "Transcribing audio file ($fileMb MB)..."
                     }
@@ -527,7 +529,7 @@ class RecorderViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        translationWarning = e.localizedMessage ?: "Check the Gemini API key and connection."
+                        translationWarning = e.localizedMessage ?: "Check the Addis Scribe backend URL and server status."
                     }
                 }
 
@@ -573,7 +575,7 @@ class RecorderViewModel(
                 uploadedFile?.delete()
                 _uiState.value = _uiState.value.copy(
                     state = RecordingState.IDLE,
-                    statusMessage = "Upload transcription failed: ${e.localizedMessage ?: "Check the Gemini API key and file format."}"
+                    statusMessage = "Upload transcription failed: ${e.localizedMessage ?: "Check the Addis Scribe backend and file format."}"
                 )
             }
         }
@@ -661,7 +663,7 @@ class RecorderViewModel(
             translatedTranscript = "",
             translatedCurrentCaption = "",
             translatedPartialTranscript = "",
-            statusMessage = "Gemini translation quota reached. Showing original captions instead."
+            statusMessage = "Addis Scribe translation quota reached. Showing original captions instead."
         )
     }
 
@@ -702,7 +704,7 @@ class RecorderViewModel(
                     fallBackToOriginalAfterTranslationLimit()
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        statusMessage = "Translation status: ${e.localizedMessage ?: "Check Gemini API key"}"
+                        statusMessage = "Translation status: ${e.localizedMessage ?: "Check Addis Scribe backend"}"
                     )
                 }
             }
@@ -869,7 +871,7 @@ class RecorderViewModel(
         val isOfflineWhisper = _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
         val preferredProvider = preferences.getLiveCaptionProvider()
         val subtitleLanguage = _uiState.value.subtitleLanguage
-        val geminiAvailable = !isLiveMode || aiRepository.isKeyConfigured()
+        val addisAvailable = !isLiveMode || aiRepository.isKeyConfigured()
         val deepgramApiKey = if (isLiveMode) {
             try {
                 preferences.getCustomDeepgramApiKey()
@@ -885,18 +887,17 @@ class RecorderViewModel(
         val deepgramAvailable = isLiveMode && deepgramApiKey.isNotBlank()
         autoDetectCaptionLanguage = isLiveMode &&
             subtitleLanguage == "auto" &&
-            geminiAvailable &&
+            addisAvailable &&
             deepgramAvailable
         isConnectingAutoDeepgram = false
         val selectedProvider = when {
             isOfflineWhisper -> "whisper"
             !isLiveMode -> "android"
-            preferredProvider == "deepgram" && deepgramAvailable -> "deepgram"
-            preferredProvider == "gemini" && geminiAvailable -> "gemini"
+            preferredProvider == "deepgram" && subtitleLanguage != "am" && deepgramAvailable -> "deepgram"
+            preferredProvider == "addis" && subtitleLanguage in setOf("am", "auto") && addisAvailable -> "addis"
             subtitleLanguage == "en" && deepgramAvailable -> "deepgram"
-            subtitleLanguage == "en" && geminiAvailable -> "gemini"
-            subtitleLanguage == "am" && geminiAvailable -> "gemini"
-            geminiAvailable -> "gemini"
+            subtitleLanguage == "am" && addisAvailable -> "addis"
+            subtitleLanguage == "auto" && addisAvailable -> "addis"
             deepgramAvailable -> "deepgram"
             else -> "android"
         }
@@ -905,17 +906,17 @@ class RecorderViewModel(
             selectedProvider == "android" ->
                 "Using the on-device Android speech recognizer. No API key is required."
             autoDetectCaptionLanguage ->
-                "Detecting spoken language. English uses Deepgram; Amharic uses Gemini."
-            subtitleLanguage == "am" && preferredProvider == "deepgram" && selectedProvider == "gemini" ->
-                "Deepgram does not support Amharic here; using Gemini."
-            subtitleLanguage == "en" && selectedProvider == "gemini" ->
-                "Deepgram key unavailable; using Gemini for English captions."
+                "Detecting spoken language. English uses Deepgram; Amharic uses Addis Scribe."
+            subtitleLanguage == "am" && preferredProvider == "deepgram" && selectedProvider == "addis" ->
+                "Deepgram does not support Amharic here; using Addis Scribe."
+            subtitleLanguage == "en" && selectedProvider == "android" ->
+                "Using Android speech recognition for English. Addis Scribe is configured for Amharic."
             selectedProvider != preferredProvider && preferredProvider == "deepgram" ->
-                "Deepgram key unavailable; using Gemini."
+                "Deepgram key unavailable; using the available speech recognizer."
             selectedProvider != preferredProvider ->
-                "Gemini key unavailable; using Deepgram."
-            selectedProvider == "gemini" && preferredProvider == "deepgram" ->
-                "Deepgram does not support Amharic here; using Gemini."
+                "Addis Scribe is only selected for Amharic; using the available speech recognizer."
+            selectedProvider == "addis" && preferredProvider == "deepgram" ->
+                "Deepgram does not support Amharic here; using Addis Scribe."
             else -> null
         }
 
@@ -966,11 +967,11 @@ class RecorderViewModel(
                 } catch (e: Exception) {
                     transcriber.cancel()
                     deepgramTranscriber = null
-                    if (geminiAvailable && startLiveAudioCapture()) {
+                    if (addisAvailable && startLiveAudioCapture()) {
                         isUsingDeepgram = false
-                        _uiState.value = _uiState.value.copy(liveCaptionProvider = "gemini")
+                        _uiState.value = _uiState.value.copy(liveCaptionProvider = "addis")
                         beginRecordingUi(
-                            "Deepgram unavailable; automatically switched to Gemini. ${e.localizedMessage ?: ""}".trim()
+                            "Deepgram unavailable; automatically switched to Addis Scribe. ${e.localizedMessage ?: ""}".trim()
                         )
                     } else {
                         currentAudioFile?.delete()
@@ -1135,7 +1136,7 @@ class RecorderViewModel(
                 transcriber.cancel()
                 isConnectingAutoDeepgram = false
                 _uiState.value = _uiState.value.copy(
-                    statusMessage = "English detected, but Deepgram could not connect. Continuing with Gemini: ${e.localizedMessage ?: "Check the connection and API key."}"
+                    statusMessage = "English detected, but Deepgram could not connect. Continuing with Addis Scribe: ${e.localizedMessage ?: "Check the connection and API key."}"
                 )
             }
         }
@@ -1605,3 +1606,4 @@ class RecorderViewModel(
         translationWork.close()
     }
 }
+

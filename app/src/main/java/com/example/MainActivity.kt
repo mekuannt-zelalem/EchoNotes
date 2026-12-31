@@ -74,14 +74,13 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
 
         ThemeManager.init(applicationContext)
-        com.example.data.ai.GeminiAiClient.init(applicationContext)
 
         // Credentials from a previous Firebase project are invalid here.
         FirebaseAuthManager.getInstance().ensureProjectConsistency(applicationContext)
         handleAuthIntent(intent)
 
         val noteRepository = NoteRepositoryImpl(applicationContext)
-        val aiRepository = AiIntelligenceRepositoryImpl()
+        val aiRepository = AiIntelligenceRepositoryImpl(applicationContext)
 
         // Refresh Google Drive audio-sync consent silently when the app opens.
         lifecycleScope.launch {

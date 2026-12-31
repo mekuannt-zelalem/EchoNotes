@@ -38,6 +38,7 @@ fun OfflineVoiceModelsScreen(
     viewModel: OfflineVoiceModelsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var showDeleteAddisDialog by remember { mutableStateOf(false) }
 
     val models = uiState.models
     val selectedModelId = uiState.selectedModelId
@@ -118,7 +119,7 @@ fun OfflineVoiceModelsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Hugging Face Hub · Whisper.cpp GGML",
+                                text = "Hugging Face Hub ┬╖ Whisper.cpp GGML",
                                 fontSize = 12.sp,
                                 color = StitchTextSecondary,
                                 maxLines = 1,
@@ -356,6 +357,166 @@ fun OfflineVoiceModelsScreen(
 
 
 
+                // Separate local Addis Scribe model
+                item(key = "addis-scribe-model") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                        border = BorderStroke(1.dp, StitchCardOutline)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "ADDIS SCRIBE - AMHARIC OFFLINE",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WavelogsAccentOrange
+                            )
+                            Text(
+                                text = "Addis Scribe Streaming Q5_K",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                text = "Dedicated on-device Amharic speech recognition model. " +
+                                    "Download size: approximately 476 MiB. " +
+                                    "Requires Android 8.0+ and ARM64.",
+                                fontSize = 13.sp,
+                                color = StitchTextSecondary
+                            )
+
+                            if (!uiState.addisSupported) {
+                                Text(
+                                    text = "This device does not meet the model's ARM64 or Android version requirements.",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 13.sp
+                                )
+                            } else {
+                                when (val addisStatus = uiState.addisStatus) {
+                                    ModelDownloadStatus.NotDownloaded -> {
+                                        Button(
+                                            onClick = { viewModel.startAddisDownload() },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            enabled = true,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = WavelogsAccentOrange
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.Download, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Download Addis Scribe")
+                                        }
+                                    }
+
+                                    is ModelDownloadStatus.Downloading -> {
+                                        Text(
+                                            text = "Downloading: ${addisStatus.progressPercent}%",
+                                            color = StitchTextPrimary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { (addisStatus.progressPercent / 100f).coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Text(
+                                            text = "${addisStatus.bytesDownloaded / (1024 * 1024)} MB of " +
+                                                "${addisStatus.totalBytes / (1024 * 1024)} MB",
+                                            fontSize = 12.sp,
+                                            color = StitchTextSecondary
+                                        )
+                                        OutlinedButton(
+                                            onClick = { viewModel.cancelAddisDownload() },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Default.Close, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Cancel download")
+                                        }
+                                    }
+
+                                    is ModelDownloadStatus.Downloaded -> {
+                                        Text(
+                                            text = "Installed and verified",
+                                            color = Color(0xFF16A34A),
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = "Storage used: ${"%.1f".format(Locale.US, uiState.addisUsedStorageBytes / (1024.0 * 1024.0))} MB",
+                                            color = StitchTextSecondary,
+                                            fontSize = 12.sp
+                                        )
+                                        OutlinedButton(
+                                            onClick = { showDeleteAddisDialog = true },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(Icons.Default.Delete, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Remove downloaded model")
+                                        }
+                                    }
+
+                                    is ModelDownloadStatus.Failed -> {
+                                        Text(
+                                            text = addisStatus.errorMessage,
+                                            color = MaterialTheme.colorScheme.error,
+                                            fontSize = 13.sp
+                                        )
+                                        Button(
+                                            onClick = { viewModel.startAddisDownload() },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = WavelogsAccentOrange
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.Refresh, contentDescription = null)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Retry download")
+                                        }
+                                        if (addisStatus.hasLocalFile) {
+                                            TextButton(
+                                                onClick = { showDeleteAddisDialog = true }
+                                            ) {
+                                                Text("Delete incomplete model file")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (showDeleteAddisDialog) {
+                        AlertDialog(
+                            onDismissRequest = { showDeleteAddisDialog = false },
+                            title = { Text("Delete Addis Scribe model?") },
+                            text = {
+                                Text("This removes the downloaded Addis Scribe model from this device. You can download it again later.")
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        viewModel.deleteAddisModel()
+                                        showDeleteAddisDialog = false
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error
+                                    )
+                                ) {
+                                    Text("Delete", color = Color.White)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showDeleteAddisDialog = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
+                    }
+                }
                 // Model List
                 items(filteredModels, key = WhisperModelSpec::id) { model ->
                     val isSelected = model.id == selectedModelId

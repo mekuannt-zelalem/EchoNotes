@@ -1,4 +1,4 @@
-package com.example.data.speech
+﻿package com.example.data.speech
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,7 +16,7 @@ class WhisperTranscriptionEngineTest {
 
     @Test
     fun `initialize rejects blank missing directory and empty model paths`() {
-        WhisperTranscriptionEngine().use { engine ->
+        NativeWhisperTranscriptionEngine().use { engine ->
             val blank = assertThrows(IllegalArgumentException::class.java) {
                 engine.initialize("   ")
             }
@@ -58,7 +58,7 @@ class WhisperTranscriptionEngineTest {
         val modelFile = File.createTempFile("whisper_invalid_model", ".bin")
         try {
             modelFile.writeBytes(byteArrayOf(1, 2, 3, 4))
-            WhisperTranscriptionEngine().use { engine ->
+            NativeWhisperTranscriptionEngine().use { engine ->
                 val error = assertThrows(IllegalStateException::class.java) {
                     engine.initialize(modelFile.absolutePath)
                 }
@@ -81,7 +81,7 @@ class WhisperTranscriptionEngineTest {
 
     @Test
     fun `operations before initialization fail safely`() {
-        val engine = WhisperTranscriptionEngine()
+        val engine = NativeWhisperTranscriptionEngine()
         assertFalse(engine.isLoaded())
         assertEquals(0, engine.progressPercent())
         engine.requestCancellation()
@@ -94,3 +94,4 @@ class WhisperTranscriptionEngineTest {
         assertTrue(error.message.orEmpty().isNotBlank())
     }
 }
+

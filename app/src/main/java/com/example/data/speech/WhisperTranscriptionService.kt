@@ -1,4 +1,4 @@
-package com.example.data.speech
+﻿package com.example.data.speech
 
 import android.content.Context
 import com.example.data.speech.model.ModelDownloadManager
@@ -54,7 +54,7 @@ class WhisperTranscriptionService private constructor(context: Context) {
             throw IOException("The recording is missing or empty.")
         }
 
-        val engine = WhisperTranscriptionEngine()
+        val engine = NativeWhisperTranscriptionEngine()
         try {
             withContext(Dispatchers.IO) {
                 engine.initialize(modelFile.absolutePath)
@@ -137,7 +137,7 @@ class WhisperTranscriptionService private constructor(context: Context) {
     }
 
     private suspend fun transcribeChunk(
-        engine: WhisperTranscriptionEngine,
+        engine: NativeWhisperTranscriptionEngine,
         samples: FloatArray,
         language: String,
         threadCount: Int
@@ -202,7 +202,7 @@ internal object WhisperTranscriptMerger {
                 merged = if (merged.isBlank()) next else appendWithOverlap(merged, next)
             }
         }
-        return merged.replace(Regex("\\s+([,.!?;:።፣፤፥፦])"), "${'$'}1")
+        return merged.replace(Regex("\\s+([,.!?;:\\u1361\\u1362\\u1363\\u1364\\u1365\\u1366\\u1367\\u1368])"), "${'$'}1")
     }
 
     private fun appendWithOverlap(previous: String, next: String): String {
@@ -230,3 +230,4 @@ internal object WhisperTranscriptMerger {
     private const val MAX_OVERLAP_WORDS = 12
     private const val MIN_SINGLE_WORD_OVERLAP = 5
 }
+

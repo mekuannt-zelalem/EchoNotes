@@ -1,111 +1,107 @@
-package com.example.data.speech
+﻿package com.example.data.speech
 
-import android.util.Log
-import java.io.Closeable
+import android.content.Context
+import com.example.data.ai.ModelDownloadManager
+import com.example.domain.model.SpeechTranscriptionResult
+import dev.ffmpegkit.whisper.Whisper
+import dev.ffmpegkit.whisper.WhisperConfig
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
-class WhisperTranscriptionEngine : Closeable {
-    companion object {
-        private const val TAG = "WhisperTranscriptionEngine"
-        private val SUPPORTED_LANGUAGE_CODES = setOf("auto", "en", "am")
-        private var loadError: UnsatisfiedLinkError? = null
+class WhisperTranscriptionEngine(
+    context: Context,
+    private val downloadManager: ModelDownloadManager = ModelDownloadManager(context)
+) : TranscriptionEngine {
+    private val appContext = context.applicationContext
+    override val modelId: String = TranscriptionModels.WHISPER_TINY
 
-        init {
-            try {
-                System.loadLibrary("echonotes_whisper")
-                Log.i(TAG, "Native library loaded successfully.")
-            } catch (e: UnsatisfiedLinkError) {
-                loadError = e
-                Log.e(TAG, "Failed to load native library echonotes_whisper", e)
-            }
-        }
-
-        private fun requireNativeLibrary() {
-            loadError?.let {
-                throw IllegalStateException("The Whisper native library could not be loaded.", it)
-            }
-        }
-    }
-
-    @Volatile
-    private var nativeContextPtr: Long = 0L
-    private val lifecycleLock = Any()
-
-    private external fun nativeInit(modelPath: String): Long
-    private external fun nativeRelease(contextPtr: Long)
-    private external fun nativeTranscribe(
-        contextPtr: Long,
-        samples: FloatArray,
+    override suspend fun transcribe(
+        audioFile: File,
         language: String,
-        threadCount: Int
-    ): String?
-    private external fun nativeRequestCancellation(contextPtr: Long)
-    private external fun nativeProgress(contextPtr: Long): Int
-    private external fun nativeGetDiagnostic(): String
-
-    fun isLoaded(): Boolean = nativeContextPtr != 0L
-
-    @Synchronized
-    fun initialize(modelPath: String): Boolean {
-        require(modelPath.isNotBlank()) { "Whisper model path is empty." }
-        val modelFile = File(modelPath)
-        require(modelFile.exists()) { "Whisper model file does not exist: $modelPath" }
-        require(modelFile.isFile) { "Whisper model path is not a file: $modelPath" }
-        require(modelFile.length() > 0L) { "Whisper model file is empty: $modelPath" }
-        require(modelFile.canRead()) { "Whisper model file is not readable: $modelPath" }
-        requireNativeLibrary()
-        release()
-        val context = nativeInit(modelFile.absolutePath)
-        check(context != 0L) { "whisper.cpp returned an empty model context." }
-        nativeContextPtr = context
-        return true
-    }
-
-    @Synchronized
-    fun release() {
-        val context = synchronized(lifecycleLock) {
-            val current = nativeContextPtr
-            nativeContextPtr = 0L
-            current
+        startMs: Long?,
+        endMs: Long?
+    ): SpeechTranscriptionResult {
+        if (!downloadManager.isWhisperModelReady()) {
+            throw IllegalStateException(
+                downloadManager.status.value.error ?: "Whisper Tiny is not ready for transcription."
+            )
         }
-        if (context != 0L) {
-            nativeRelease(context)
+        return transcribeAfterReadiness(audioFile, language, startMs, endMs)
+    }
+
+    internal suspend fun transcribeAfterReadiness(
+        audioFile: File,
+        language: String,
+        startMs: Long?,
+        endMs: Long?
+    ): SpeechTranscriptionResult {
+        if (!audioFile.isFile || audioFile.length() == 0L) {
+            throw IOException("The selected audio file is missing or empty.")
         }
-    }
-
-    @Synchronized
-    fun transcribe(samples: FloatArray, language: String, threadCount: Int): String {
-        requireNativeLibrary()
-        val context = nativeContextPtr
-        check(context != 0L) { "Whisper model is not initialized." }
-        require(samples.isNotEmpty()) { "Audio contains no samples." }
-        require(language in SUPPORTED_LANGUAGE_CODES) { "Unsupported Whisper language: $language" }
-        val result = nativeTranscribe(context, samples, language, threadCount)
-        return result ?: throw IllegalStateException("Whisper transcription was cancelled.")
-    }
-
-    fun requestCancellation() {
-        // Serialize with release() so a cancellation cannot register pending cancellation for
-        // a context that is being freed.
-        synchronized(lifecycleLock) {
-            val context = nativeContextPtr
-            if (context != 0L) nativeRequestCancellation(context)
+        if (language !in WHISPER_LANGUAGES) {
+            throw IllegalArgumentException("Whisper Tiny does not support language '$language'.")
         }
-    }
+        val modelFile = downloadManager.getWhisperTinyFile()
 
-    fun progressPercent(): Int {
-        val context = nativeContextPtr
-        return if (context == 0L) 0 else nativeProgress(context).coerceIn(0, 100)
-    }
-
-    override fun close() = release()
-
-    fun getDiagnosticInfo(): String {
-        requireNativeLibrary()
+        val normalizedAudio = withContext(Dispatchers.IO) {
+            WhisperAudioPreprocessor.prepare(appContext, audioFile)
+        }
+        val model = try {
+            Whisper.loadModel(appContext, modelFile.absolutePath)
+        } catch (error: LinkageError) {
+            normalizedAudio.takeIf { it != audioFile }?.delete()
+            throw IllegalStateException("Whisper's native Android runtime could not be loaded.", error)
+        } catch (error: OutOfMemoryError) {
+            normalizedAudio.takeIf { it != audioFile }?.delete()
+            throw IllegalStateException(
+                "This device does not have enough memory to load Whisper Tiny. Try Addis Scribe online.",
+                error
+            )
+        } catch (error: Exception) {
+            normalizedAudio.takeIf { it != audioFile }?.delete()
+            throw IllegalStateException("Whisper Tiny could not load the installed model: ${error.message}", error)
+        }
         return try {
-            nativeGetDiagnostic()
-        } catch (e: Exception) {
-            throw IllegalStateException("Native Whisper diagnostic failed.", e)
+            val result = withTimeout(INFERENCE_TIMEOUT_MS) {
+                Whisper.transcribe(
+                    model,
+                    normalizedAudio.absolutePath,
+                    WhisperConfig(language = language, threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4))
+                )
+            }
+            SpeechTranscriptionResult(result.text.trim())
+        } catch (error: kotlinx.coroutines.TimeoutCancellationException) {
+            throw IOException("Whisper Tiny transcription timed out after 10 minutes.", error)
+        } catch (error: OutOfMemoryError) {
+            throw IllegalStateException(
+                "This device ran out of memory during Whisper Tiny transcription. Try Addis Scribe online.",
+                error
+            )
+        } catch (error: LinkageError) {
+            throw IllegalStateException("Whisper's native Android runtime failed during inference.", error)
+        } catch (error: Exception) {
+            throw IOException("Whisper Tiny transcription failed: ${error.message}", error)
+        } finally {
+            Whisper.releaseModel(model)
+            if (normalizedAudio != audioFile) normalizedAudio.delete()
         }
+    }
+
+    companion object {
+        private const val INFERENCE_TIMEOUT_MS = 10 * 60 * 1000L
+        private val WHISPER_LANGUAGES = setOf(
+            "en", "zh", "de", "es", "ru", "ko", "fr", "ja", "pt", "tr", "pl", "ca",
+            "nl", "ar", "sv", "it", "id", "hi", "fi", "vi", "he", "uk", "el", "ms",
+            "cs", "ro", "da", "hu", "ta", "no", "th", "ur", "hr", "bg", "lt", "mi",
+            "ml", "cy", "sk", "te", "fa", "lv", "bn", "sr", "az", "sl", "kn", "et",
+            "mk", "br", "eu", "is", "hy", "ne", "mn", "bs", "kk", "sq", "sw", "gl",
+            "mr", "pa", "si", "km", "sn", "yo", "so", "af", "oc", "ka", "be", "tg",
+            "sd", "gu", "am", "yi", "lo", "uz", "fo", "ht", "ps", "tk", "nn", "mt",
+            "sa", "lb", "my", "bo", "tl", "mg", "as", "tt", "haw", "ln", "ha", "ba",
+            "jw", "su"
+        )
     }
 }

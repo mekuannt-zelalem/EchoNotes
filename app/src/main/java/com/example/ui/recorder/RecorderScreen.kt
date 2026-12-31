@@ -1,4 +1,4 @@
-package com.example.ui.recorder
+﻿package com.example.ui.recorder
 
 import android.Manifest
 import android.content.Intent
@@ -319,11 +319,27 @@ fun RecorderScreen(
                             .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Status Pill
+                        // Status Pill (color reflects the current recording state)
+                        val statusAccent = when (uiState.state) {
+                            RecordingState.IDLE -> StitchGreen
+                            RecordingState.RECORDING -> StitchRed
+                            RecordingState.PAUSED,
+                            RecordingState.COUNTDOWN,
+                            RecordingState.CONNECTING -> WavelogsAccentOrange
+                            RecordingState.PROCESSING -> StitchCyan
+                        }
+                        val statusLabel = when (uiState.state) {
+                            RecordingState.IDLE -> "READY"
+                            RecordingState.COUNTDOWN -> "STARTING"
+                            RecordingState.CONNECTING -> "CONNECTING"
+                            RecordingState.RECORDING -> "RECORDING"
+                            RecordingState.PAUSED -> "PAUSED"
+                            RecordingState.PROCESSING -> "SAVING"
+                        }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = StitchRedContainer,
-                            border = BorderStroke(1.dp, StitchRed.copy(alpha = 0.3f))
+                            color = statusAccent.copy(alpha = if (ThemeManager.isDarkTheme) 0.16f else 0.12f),
+                            border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -333,19 +349,14 @@ fun RecorderScreen(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(StitchRed)
+                                        .background(statusAccent)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = when (uiState.state) {
-                                        RecordingState.PAUSED -> "PAUSED"
-                                        RecordingState.CONNECTING -> "CONNECTING"
-                                        RecordingState.PROCESSING -> "SAVING"
-                                        else -> "RECORDING"
-                                    },
+                                    text = statusLabel,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = StitchRed,
+                                    color = statusAccent,
                                     letterSpacing = 0.5.sp
                                 )
                             }
@@ -367,7 +378,7 @@ fun RecorderScreen(
                         Spacer(modifier = Modifier.height(2.dp))
 
                         Text(
-                            text = "48 kHz · 24-bit Lossless",
+                            text = "48 kHz Â· 24-bit Lossless",
                             fontSize = 12.sp,
                             color = StitchTextSecondary
                         )
@@ -427,10 +438,10 @@ fun RecorderScreen(
                                 )
                             }
                             Text(
-                                text = if (uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER) {
-                                    "On device"
-                                } else {
-                                    "Live"
+                                text = when (uiState.transcriptionMode) {
+                                    TranscriptionMode.LIVE_STREAMING -> "Live"
+                                    TranscriptionMode.ACCURATE_STT -> "Accurate"
+                                    TranscriptionMode.OFFLINE_WHISPER -> "On device"
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -449,8 +460,14 @@ fun RecorderScreen(
                                 uiState.currentCaption.isNotBlank() -> uiState.currentCaption
                                 uiState.liveTranscript.isNotBlank() -> uiState.liveTranscript
                                 uiState.partialTranscript.isNotBlank() -> uiState.partialTranscript
-                                uiState.state == RecordingState.RECORDING -> "Listening for live captions and speech..."
-                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING -> "Listening for live captions and speech..."
+                                uiState.state == RecordingState.PAUSED -> "Recording paused."
+                                uiState.state == RecordingState.RECORDING &&
+                                    uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
+                                        "Listening for live captions and speech..."
+                                uiState.state == RecordingState.RECORDING ->
+                                    "Recording in Accurate STT mode. Transcription will run after you finish."
+                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
+                                    "Tap the microphone to start live captions."
                                 else -> "Multi-pass acoustic model buffers audio locally for maximum punctuation and speaker accuracy."
                             },
                             fontSize = 14.sp,
@@ -514,7 +531,7 @@ fun RecorderScreen(
                         RecordingState.CONNECTING -> "Connecting..."
                         RecordingState.RECORDING -> if (
                             uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
-                        ) "Recording · Offline Whisper" else "Listening · Recording Active"
+                        ) "Recording Â· Offline Whisper" else "Listening Â· Recording Active"
                         RecordingState.PAUSED -> "Recording Paused"
                         RecordingState.PROCESSING -> "Saving Recording..."
                         RecordingState.COUNTDOWN -> "Starting in ${uiState.countdownRemaining}s..."
@@ -527,7 +544,7 @@ fun RecorderScreen(
                 Spacer(modifier = Modifier.height(3.dp))
 
                 Text(
-                    text = "Tap to pause · Hold or double-tap to stop",
+                    text = "Tap to pause Â· Hold or double-tap to stop",
                     fontSize = 12.sp,
                     color = StitchTextSecondary
                 )
@@ -811,3 +828,5 @@ private fun JarvisMicButton(
         }
     }
 }
+
+
