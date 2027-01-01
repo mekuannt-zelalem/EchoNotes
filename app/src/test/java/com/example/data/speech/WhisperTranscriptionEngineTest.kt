@@ -92,6 +92,14 @@ class WhisperTranscriptionEngineTest {
             engine.transcribe(floatArrayOf(0.1f, 0.2f), "en", 2)
         }
         assertTrue(error.message.orEmpty().isNotBlank())
+
+        val langError = assertThrows(IllegalStateException::class.java) {
+            engine.transcribe(floatArrayOf(0.1f, 0.2f), "en-US", 2)
+        }
+        assertTrue(
+            langError.message.orEmpty().contains("native library", ignoreCase = true) ||
+                langError.message.orEmpty().contains("not initialized", ignoreCase = true)
+        )
     }
 }
 

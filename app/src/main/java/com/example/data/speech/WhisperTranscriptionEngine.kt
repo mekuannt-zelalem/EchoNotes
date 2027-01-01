@@ -24,6 +24,18 @@ class WhisperTranscriptionEngine(
         startMs: Long?,
         endMs: Long?
     ): SpeechTranscriptionResult {
+        val speechModelManager = com.example.data.speech.model.ModelDownloadManager.getInstance(appContext)
+        val selectedId = speechModelManager.getSelectedModelId()
+        val verifiedFile = speechModelManager.getVerifiedModelFile(selectedId)
+        if (verifiedFile != null && verifiedFile.isFile) {
+            val text = WhisperTranscriptionService.getInstance(appContext).transcribe(
+                audioFile = audioFile,
+                modelId = selectedId,
+                language = language,
+                onProgress = {}
+            )
+            return SpeechTranscriptionResult(text)
+        }
         if (!downloadManager.isWhisperModelReady()) {
             throw IllegalStateException(
                 downloadManager.status.value.error ?: "Whisper Tiny is not ready for transcription."

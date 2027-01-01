@@ -70,7 +70,7 @@ private:
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_example_data_speech_WhisperTranscriptionEngine_nativeInit(
+Java_com_example_data_speech_NativeWhisperTranscriptionEngine_nativeInit(
         JNIEnv *env,
         jobject thiz,
         jstring model_path) {
@@ -115,7 +115,7 @@ Java_com_example_data_speech_WhisperTranscriptionEngine_nativeInit(
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_data_speech_WhisperTranscriptionEngine_nativeRelease(
+Java_com_example_data_speech_NativeWhisperTranscriptionEngine_nativeRelease(
         JNIEnv *env,
         jobject thiz,
         jlong context_ptr) {
@@ -138,7 +138,7 @@ Java_com_example_data_speech_WhisperTranscriptionEngine_nativeRelease(
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_example_data_speech_WhisperTranscriptionEngine_nativeTranscribe(
+Java_com_example_data_speech_NativeWhisperTranscriptionEngine_nativeTranscribe(
         JNIEnv *env,
         jobject thiz,
         jlong context_ptr,
@@ -257,7 +257,7 @@ Java_com_example_data_speech_WhisperTranscriptionEngine_nativeTranscribe(
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_data_speech_WhisperTranscriptionEngine_nativeRequestCancellation(
+Java_com_example_data_speech_NativeWhisperTranscriptionEngine_nativeRequestCancellation(
         JNIEnv *,
         jobject,
         jlong context_ptr) {
@@ -274,7 +274,7 @@ Java_com_example_data_speech_WhisperTranscriptionEngine_nativeRequestCancellatio
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_data_speech_WhisperTranscriptionEngine_nativeProgress(
+Java_com_example_data_speech_NativeWhisperTranscriptionEngine_nativeProgress(
         JNIEnv *,
         jobject,
         jlong context_ptr) {
