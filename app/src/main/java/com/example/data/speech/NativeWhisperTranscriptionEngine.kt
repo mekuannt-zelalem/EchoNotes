@@ -79,8 +79,9 @@ class NativeWhisperTranscriptionEngine : Closeable {
         val context = nativeContextPtr
         check(context != 0L) { "Whisper model is not initialized." }
         require(samples.isNotEmpty()) { "Audio contains no samples." }
-        require(language in SUPPORTED_LANGUAGE_CODES) { "Unsupported Whisper language: $language" }
-        val result = nativeTranscribe(context, samples, language, threadCount)
+        val langCode = language.trim().lowercase().take(2).let { if (it.isBlank()) "auto" else it }
+        val finalLang = if (langCode in SUPPORTED_LANGUAGE_CODES) langCode else "auto"
+        val result = nativeTranscribe(context, samples, finalLang, threadCount)
         return result ?: throw IllegalStateException("Whisper transcription was cancelled.")
     }
 
