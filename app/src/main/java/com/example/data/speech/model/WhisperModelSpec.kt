@@ -38,7 +38,7 @@ data class WhisperModelSpec(
                 downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/80da2d8bfee42b0e836fc3a9890373e5defc00a6/ggml-small.bin",
                 sizeBytes = 487601967L,
                 sha256 = "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
-                description = "Balanced multilingual model (~488 MB) delivering higher accuracy for 99 languages while remaining mobile-optimized.",
+                description = "Balanced multilingual model (~488 MB) recommended for Amharic, with higher accuracy across 99 languages.",
                 tags = listOf("99 Languages", "488 MB", "High Accuracy")
             )
         )

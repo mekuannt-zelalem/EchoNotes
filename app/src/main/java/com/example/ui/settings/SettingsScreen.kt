@@ -40,6 +40,7 @@ import com.example.ui.auth.AuthViewModel
 import com.example.ui.components.BottomNavigationBar
 import com.example.ui.navigation.Screen
 import com.example.ui.theme.*
+import com.example.data.ai.OpenSourceModelPolicy
 import com.example.util.BiometricPromptManager
 import com.example.util.BiometricStatus
 import com.example.util.SettingsAuthSession
@@ -90,7 +91,27 @@ fun SettingsScreen(
     var isLiveSttFallbackEnabled by remember { mutableStateOf(true) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
-    var activeModelName by remember { mutableStateOf("Qwen3 + Addis Scribe") }
+    val modelStatus = remember { OpenSourceModelPolicy.status(context) }
+    var activeModelName by remember {
+        mutableStateOf(
+            buildString {
+                if (modelStatus.qwenConfigured) append("Qwen3")
+                if (modelStatus.addisProxyConfigured) {
+                    if (isNotEmpty()) append(" + ")
+                    append("Addis Scribe")
+                }
+                if (modelStatus.whisperInstalled) {
+                    if (isNotEmpty()) append(" + ")
+                    append("Whisper")
+                }
+                if (modelStatus.addisLocalInstalled) {
+                    if (isNotEmpty()) append(" + ")
+                    append("Local Addis")
+                }
+                if (isEmpty()) append("Free local + open-source fallback")
+            }
+        )
+    }
 
     val authViewModel = remember(noteRepository) { AuthViewModel(noteRepository) }
     val currentUser by authViewModel.currentUser.collectAsState()
@@ -106,10 +127,25 @@ fun SettingsScreen(
         ApiKeySettingsDialog(
             onDismissRequest = {
                 showApiKeyDialog = false
-                activeModelName = "Qwen3 + Addis Scribe"
             },
             onKeySaved = {
-                activeModelName = "Qwen3 + Addis Scribe"
+                val status = OpenSourceModelPolicy.status(context)
+                activeModelName = buildString {
+                    if (status.qwenConfigured) append("Qwen3")
+                    if (status.addisProxyConfigured) {
+                        if (isNotEmpty()) append(" + ")
+                        append("Addis Scribe")
+                    }
+                    if (status.whisperInstalled) {
+                        if (isNotEmpty()) append(" + ")
+                        append("Whisper")
+                    }
+                    if (status.addisLocalInstalled) {
+                        if (isNotEmpty()) append(" + ")
+                        append("Local Addis")
+                    }
+                    if (isEmpty()) append("Free local + open-source fallback")
+                }
             }
         )
     }

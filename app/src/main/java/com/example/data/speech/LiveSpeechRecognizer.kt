@@ -35,8 +35,10 @@ class LiveSpeechRecognizer(private val context: Context) {
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var isIntentionallyStopped = false
+    private var restartJob: kotlinx.coroutines.Job? = null
     private var requestedLanguage = "auto"
     private val scope = CoroutineScope(Dispatchers.Main)
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
 
     private val accumulatedTextBuilder = StringBuilder()
 
@@ -68,6 +70,7 @@ class LiveSpeechRecognizer(private val context: Context) {
 
     fun startListening(language: String = "auto") {
         stopListening()
+        // Do not alter global system/notification volumes.
         requestedLanguage = language
         accumulatedTextBuilder.clear()
         _liveTranscript.value = ""
@@ -78,6 +81,8 @@ class LiveSpeechRecognizer(private val context: Context) {
     fun pauseListening() {
         isIntentionallyStopped = true
         isListening = false
+        restartJob?.cancel()
+        restartJob = null
         _partialTranscript.value = ""
         try {
             speechRecognizer?.stopListening()
@@ -137,18 +142,37 @@ class LiveSpeechRecognizer(private val context: Context) {
                     override fun onError(error: Int) {
                         Log.d(TAG, "Native SpeechRecognizer reported code $error")
 
-                        if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
-                            _statusMessage.value = "Microphone permission required."
-                            _hasError.value = true
-                            return
+                        val message = when (error) {
+                            SpeechRecognizer.ERROR_AUDIO -> "Microphone/audio capture failed. Check that another app is not using the microphone."
+                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission required."
+                            SpeechRecognizer.ERROR_NETWORK -> "Network speech recognition failed. Check your connection or enable an on-device speech model."
+                            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition timed out. Retrying..."
+                            SpeechRecognizer.ERROR_NO_MATCH -> "Listening... No speech detected yet."
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech recognizer is busy. Restarting..."
+                            SpeechRecognizer.ERROR_SERVER -> "Speech recognition server unavailable. Retrying..."
+                            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Listening... Keep speaking to add captions."
+                            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+                            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> {
+                                requestedLanguage = "auto"
+                                "Selected language is unavailable. Using automatic language detection."
+                            }
+                            else -> "Speech recognition paused. Retrying..."
                         }
+                        _statusMessage.value = message
+                        _hasError.value = error != SpeechRecognizer.ERROR_NO_MATCH &&
+                            error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
 
-                        // For all transient speech pauses and client reconnects, auto-reconnect continuously
                         if (isListening && !isIntentionallyStopped) {
-                            scope.launch {
-                                kotlinx.coroutines.delay(100)
+                            restartJob?.cancel()
+                            val delayMillis = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 700L else 250L
+                            restartJob = scope.launch {
+                                kotlinx.coroutines.delay(delayMillis)
                                 if (isListening && !isIntentionallyStopped) {
-                                    initNativeRecognizer()
+                                    if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                                        initNativeRecognizer()
+                                    } else {
+                                        restartNativeListening()
+                                    }
                                 }
                             }
                         }
@@ -161,7 +185,8 @@ class LiveSpeechRecognizer(private val context: Context) {
 
                         // Continue listening immediately for next spoken sentence
                         if (isListening && !isIntentionallyStopped) {
-                            scope.launch {
+                            restartJob?.cancel()
+                            restartJob = scope.launch {
                                 kotlinx.coroutines.delay(20)
                                 if (isListening && !isIntentionallyStopped) {
                                     restartNativeListening()
@@ -218,10 +243,10 @@ class LiveSpeechRecognizer(private val context: Context) {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra("android.speech.extra.DICTATION_MODE", true)
-                // Low-latency latency optimizations
+                // Low latency speech input timeouts for instant live captions
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 100L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 400L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 300L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     putExtra(
@@ -235,6 +260,7 @@ class LiveSpeechRecognizer(private val context: Context) {
                     "am" -> {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "am-ET")
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "am-ET")
+                        putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("am-ET", "am"))
                     }
                     "om" -> {
                         putExtra(RecognizerIntent.EXTRA_LANGUAGE, "om-ET")
@@ -253,6 +279,7 @@ class LiveSpeechRecognizer(private val context: Context) {
                         }
                     }
                 }
+                // Let Android choose online/offline recognition based on availability.
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             }
             speechRecognizer?.startListening(intent)
@@ -273,8 +300,8 @@ class LiveSpeechRecognizer(private val context: Context) {
 
         if (wordsInterim.size > wordsCommitted.size) {
             val isPrefix = wordsCommitted.indices.all { i ->
-                wordsInterim[i].replace(Regex("[^\\w]"), "")
-                    .equals(wordsCommitted[i].replace(Regex("[^\\w]"), ""), ignoreCase = true)
+                wordsInterim[i].replace(Regex("[^\\p{L}\\p{N}]"), "")
+                    .equals(wordsCommitted[i].replace(Regex("[^\\p{L}\\p{N}]"), ""), ignoreCase = true)
             }
             if (isPrefix) {
                 return wordsInterim.drop(wordsCommitted.size).joinToString(" ").trim()
@@ -302,7 +329,7 @@ class LiveSpeechRecognizer(private val context: Context) {
                         existing = committed,
                         incoming = chunk,
                         audioOverlapsPrevious = true,
-                        minOverlapWords = 2
+                        minOverlapWords = 1
                     )
                     accumulatedTextBuilder.setLength(0)
                     accumulatedTextBuilder.append(merged.text)
@@ -338,6 +365,8 @@ class LiveSpeechRecognizer(private val context: Context) {
     fun stopListening(): String {
         isIntentionallyStopped = true
         isListening = false
+        restartJob?.cancel()
+        restartJob = null
 
         try {
             speechRecognizer?.stopListening()

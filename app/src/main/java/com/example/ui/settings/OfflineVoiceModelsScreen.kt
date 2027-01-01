@@ -382,9 +382,8 @@ fun OfflineVoiceModelsScreen(
                                 color = StitchTextPrimary
                             )
                             Text(
-                                text = "Dedicated on-device Amharic speech recognition model. " +
-                                    "Download size: approximately 476 MiB. " +
-                                    "Requires Android 8.0+ and ARM64.",
+                                text = "Addis Scribe model download is available, but the native arm64 live engine wrapper is not yet packaged. " +
+                                    "Download Whisper Small for working Amharic Accurate STT in this build.",
                                 fontSize = 13.sp,
                                 color = StitchTextSecondary
                             )

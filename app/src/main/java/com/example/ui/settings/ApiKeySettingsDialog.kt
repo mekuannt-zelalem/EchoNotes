@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.data.ai.HybridAiClient
+import com.example.data.ai.OpenSourceModelPolicy
 import com.example.data.local.preferences.UserPreferencesManager
 import kotlinx.coroutines.launch
 
@@ -26,7 +27,16 @@ fun ApiKeySettingsDialog(
     val scope = rememberCoroutineScope()
     var qwenUrl by remember { mutableStateOf(prefs.getQwenBaseUrl()) }
     var addisUrl by remember { mutableStateOf(prefs.getAddisBaseUrl()) }
-    var message by remember { mutableStateOf("No model API key is required.") }
+    val initialStatus = remember { OpenSourceModelPolicy.status(context) }
+    var message by remember {
+        mutableStateOf(
+            "No model API key is required.\n" +
+                "Qwen: ${if (initialStatus.qwenConfigured) "configured" else "not configured"}\n" +
+                "Addis: ${if (initialStatus.addisProxyConfigured) "configured" else "not configured"}\n" +
+                "Whisper: ${if (initialStatus.whisperInstalled) "installed" else "not installed"}\n" +
+                "Local Addis: ${if (initialStatus.addisLocalInstalled) "installed" else "not installed"}"
+        )
+    }
     var testing by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -59,7 +69,12 @@ fun ApiKeySettingsDialog(
                 try {
                     prefs.setQwenBaseUrl(qwenUrl)
                     prefs.setAddisBaseUrl(addisUrl)
-                    message = "Backend URLs saved."
+                    val status = OpenSourceModelPolicy.status(context)
+                    message = "Backend URLs saved.\n" +
+                        "Qwen: ${if (status.qwenConfigured) "configured" else "not configured"}\n" +
+                        "Addis: ${if (status.addisProxyConfigured) "configured" else "not configured"}\n" +
+                        "Whisper: ${if (status.whisperInstalled) "installed" else "not installed"}\n" +
+                        "Local Addis: ${if (status.addisLocalInstalled) "installed" else "not installed"}"
                     onKeySaved()
                     onDismissRequest()
                 } catch (e: Exception) {
@@ -71,8 +86,51 @@ fun ApiKeySettingsDialog(
             TextButton(onClick = {
                 testing = true
                 scope.launch {
-                    val result = HybridAiClient(context).testConnection()
-                    message = result.fold({ it }, { it.message ?: "Connection failed." })
+                    val normalizedQwen = qwenUrl.trim().trimEnd('/')
+                    val normalizedAddis = addisUrl.trim().trimEnd('/')
+                    val client = HybridAiClient(context)
+
+                    val qwenMessage = if (normalizedQwen.isBlank()) {
+                        "Qwen: not configured"
+                    } else {
+                        try {
+                            val previousQwenUrl = prefs.getQwenBaseUrl()
+                            prefs.setQwenBaseUrl(normalizedQwen)
+                            val result = client.testConnection()
+                            result.fold(
+                                { "Qwen: reachable — $it" },
+                                { "Qwen: unreachable — ${it.message ?: "connection failed"}" }
+                            ).also {
+                                if (previousQwenUrl == normalizedQwen) Unit
+                            }
+                        } catch (error: Exception) {
+                            "Qwen: invalid URL — ${error.message ?: "connection failed"}"
+                        }
+                    }
+
+                    val addisMessage = if (normalizedAddis.isBlank()) {
+                        "Addis Scribe: not configured"
+                    } else {
+                        try {
+                            prefs.setAddisBaseUrl(normalizedAddis)
+                            "Addis Scribe: " + client.testAddisProxyConnection(normalizedAddis)
+                        } catch (error: Exception) {
+                            val concise = error.message
+                                ?.replace(Regex("(?is)<[^>]*>"), " ")
+                                ?.replace(Regex("\\s+"), " ")
+                                ?.trim()
+                                ?.take(160)
+                                ?: "connection failed"
+                            "Addis Scribe: unreachable — $concise"
+                        }
+                    }
+
+                    val status = OpenSourceModelPolicy.status(context)
+                    message = buildString {
+                        append(qwenMessage).append('\n').append(addisMessage)
+                        append("\nWhisper: ").append(if (status.whisperInstalled) "installed" else "not installed")
+                        append("\nLocal Addis: ").append(if (status.addisLocalInstalled) "installed" else "not installed")
+                    }
                     testing = false
                 }
             }, enabled = !testing) { Text(if (testing) "Testing..." else "Test Qwen") }

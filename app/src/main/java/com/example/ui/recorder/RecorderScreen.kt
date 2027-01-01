@@ -304,6 +304,42 @@ fun RecorderScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Explicit transcription language selector
+                val languageOptions = listOf(
+                    "auto" to "Auto",
+                    "am" to "Amharic",
+                    "en" to "English"
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(languageOptions) { (languageCode, languageName) ->
+                        val isSelected = uiState.subtitleLanguage == languageCode
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (isSelected) StitchCyanContainer else StitchSurface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) StitchCyan.copy(alpha = 0.55f) else StitchCardOutline
+                            ),
+                            modifier = Modifier.clickable {
+                                viewModel.setSubtitleLanguage(languageCode)
+                            }
+                        ) {
+                            Text(
+                                text = languageName,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) StitchCyan else StitchTextSecondary
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Centerpiece Elevated Waveform & Timer Card
@@ -463,7 +499,8 @@ fun RecorderScreen(
                                 uiState.state == RecordingState.PAUSED -> "Recording paused."
                                 uiState.state == RecordingState.RECORDING &&
                                     uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
-                                        "Listening for live captions and speech..."
+                                        if (uiState.statusMessage.isNotBlank()) uiState.statusMessage
+                                        else "Starting live speech recognition..."
                                 uiState.state == RecordingState.RECORDING ->
                                     "Recording in Accurate STT mode. Transcription will run after you finish."
                                 uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
@@ -531,7 +568,11 @@ fun RecorderScreen(
                         RecordingState.CONNECTING -> "Connecting..."
                         RecordingState.RECORDING -> if (
                             uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
-                        ) "Recording Â· Offline Whisper" else "Listening Â· Recording Active"
+                        ) "Recording · Offline Whisper" else {
+                            if (uiState.partialTranscript.isNotBlank()) "Captions updating · Listening"
+                            else if (uiState.currentCaption.isNotBlank()) "Speech detected · Listening"
+                            else "Recording · Listening for speech"
+                        }
                         RecordingState.PAUSED -> "Recording Paused"
                         RecordingState.PROCESSING -> "Saving Recording..."
                         RecordingState.COUNTDOWN -> "Starting in ${uiState.countdownRemaining}s..."
@@ -544,7 +585,7 @@ fun RecorderScreen(
                 Spacer(modifier = Modifier.height(3.dp))
 
                 Text(
-                    text = "Tap to pause Â· Hold or double-tap to stop",
+                    text = "Tap to pause · Hold or double-tap to stop",
                     fontSize = 12.sp,
                     color = StitchTextSecondary
                 )

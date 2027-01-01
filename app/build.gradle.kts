@@ -62,7 +62,7 @@ fun findEnvGeminiKey(): String {
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
-  ndkVersion = "30.0.16248370"
+  ndkVersion = "28.2.13676358"
 
   defaultConfig {
     applicationId = "com.aistudio.echonotes.kzvbx"

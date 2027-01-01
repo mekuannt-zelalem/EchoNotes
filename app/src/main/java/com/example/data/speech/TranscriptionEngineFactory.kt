@@ -24,54 +24,64 @@ class TranscriptionEngineFactory(context: Context) {
         require(audioFile.isFile && audioFile.length() > 0L) {
             "The selected audio file is missing or empty."
         }
-        val requestedLanguage = if (language == "auto") "am" else language
+        // Automatic STT must detect Amharic in the audio. Do not convert auto to
+        // English or any unsupported Latin-only model without evidence.
+        val requestedLanguage = language.trim().lowercase()
         require(requestedLanguage in SUPPORTED_LANGUAGES) {
             "Unsupported transcription language: $requestedLanguage"
         }
         val selectedModel = preferences.getTranscriptionModel()
         val mode = preferences.getTranscriptionMode()
-        val isEthiopian = requestedLanguage in ETHIOPIAN_LANGUAGES
+        val isAddisConfigured = preferences.getAddisBaseUrl().isNotBlank()
 
+        val ethioLanguage = requestedLanguage == "am" ||
+            requestedLanguage in setOf("om", "ti", "sid", "wal")
+        val localAddisReady = com.example.data.speech.addis.AddisScribeModelManager
+            .getInstance(appContext)
+            .isModelDownloaded()
+
+        // Amharic and Ethiopian languages must never be silently sent to an unsupported
+        // Whisper model. Prefer a verified local Addis model, then a configured Addis proxy,
+        // and otherwise return a precise setup error.
         val engine = when {
-            selectedModel == TranscriptionModels.SHOOK_TINY_AMHARIC -> {
-                if (requestedLanguage != "am") {
-                    throw IllegalStateException("Shook Tiny supports Amharic only.")
-                }
-                throw IllegalStateException(
-                    "Shook Tiny has no verified Android model conversion/runtime and cannot run offline. ${addisAlternativeMessage()}"
-                )
-            }
+            ethioLanguage && mode == "offline" && localAddisReady -> addis
+            ethioLanguage && mode == "offline" -> null
             selectedModel == TranscriptionModels.ADDIS_SCRIBE -> {
-                requireOnlineMode(mode, TranscriptionModels.ADDIS_SCRIBE)
-                addis
+                if (mode == "offline" && localAddisReady) addis
+                else if (isAddisConfigured && mode != "offline") addis
+                else null
             }
-            selectedModel == TranscriptionModels.WHISPER_TINY -> {
-                if (isEthiopian) {
-                    if (mode == "offline") {
-                        throw IllegalStateException(
-                            "Whisper Tiny does not support Ethiopian languages offline. Change mode to Online or Automatic to use Addis Scribe."
-                        )
-                    }
-                    addis
-                } else {
-                    requireOfflineMode(mode, TranscriptionModels.WHISPER_TINY)
-                    whisper
-                }
+            ethioLanguage && selectedModel == TranscriptionModels.WHISPER_TINY -> {
+                if (isAddisConfigured) addis
+                else if (localAddisReady) addis
+                else null
             }
-            mode == "online" -> addis
-            mode == "offline" && isEthiopian -> {
-                if (language == "am") {
-                    throw IllegalStateException(
-                        "No compatible offline Amharic model is installed. Shook Tiny is not convertible to the supported Android runtime. ${addisAlternativeMessage()}"
-                    )
-                }
+            selectedModel == TranscriptionModels.WHISPER_TINY -> whisper
+            mode == "online" && isAddisConfigured -> addis
+            mode == "offline" -> whisper
+            isAddisConfigured && ethioLanguage -> addis
+            else -> whisper
+        }
+
+        if (engine == null) {
+            if (ethioLanguage && localAddisReady) {
+                return com.example.data.speech.addis.AddisScribeTranscriptionService.transcribeFile(
+                    modelFile = com.example.data.speech.addis.AddisScribeModelManager
+                        .getInstance(appContext).getVerifiedModelFile()
+                        ?: throw IllegalStateException("The local Addis Scribe model could not be verified."),
+                    audioFile = audioFile,
+                    language = if (requestedLanguage == "am") "am-ET" else requestedLanguage,
+                    threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4),
+                ).let { SpeechTranscriptionResult(it) }
+            }
+            if (mode == "offline" && ethioLanguage) {
                 throw IllegalStateException(
-                    "No offline model is available for $requestedLanguage. ${addisAlternativeMessage()}"
+                    "No compatible offline Amharic model is installed. Download Addis Scribe or Whisper Tiny from Offline Voice Models."
                 )
             }
-            mode == "offline" -> whisper
-            isEthiopian -> addis
-            else -> whisper
+            throw IllegalStateException(
+                "Addis Scribe is an online model. Configure its proxy or download the local Addis Scribe model."
+            )
         }
 
         if (engine === whisper) {

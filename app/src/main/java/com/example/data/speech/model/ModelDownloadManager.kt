@@ -95,6 +95,14 @@ class ModelDownloadManager private constructor(context: Context) {
         preferences.setOfflineWhisperModel(modelId)
     }
 
+    fun isWhisperModelReadyForTranscription(): Boolean {
+        val selectedId = getSelectedModelId()
+        if (selectedId == AddisScribeModelSpec.MODEL_ID) return false
+        val spec = WhisperModelSpec.findById(selectedId) ?: return false
+        val file = File(modelsDir, spec.fileName)
+        return ModelFileIntegrity.isValid(file, spec)
+    }
+
     fun isModelDownloaded(modelId: String): Boolean {
         if (modelId == AddisScribeModelSpec.MODEL_ID) {
             return AddisScribeModelManager.getInstance(applicationContext).isModelDownloaded()
@@ -179,7 +187,8 @@ class ModelDownloadManager private constructor(context: Context) {
             WhisperModelSpec.ALL_MODELS.forEach { spec ->
                 val current = _statusMap.value[spec.id]
                 if (current is ModelDownloadStatus.Downloading) {
-                    return@forEach
+                    val modelFile = File(modelsDir, spec.fileName)
+                    if (!modelFile.isFile) return@forEach
                 }
 
                 val modelFile = File(modelsDir, spec.fileName)

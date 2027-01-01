@@ -1,5 +1,7 @@
 ﻿package com.example.ui.recorder
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -8,11 +10,13 @@ import android.provider.CalendarContract
 import android.provider.OpenableColumns
 import android.net.Uri
 import android.widget.Toast
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.audio.AudioRecorderManager
 import com.example.data.audio.GlobalAudioPlayer
 import com.example.data.audio.LiveAudioCapture
+import com.example.data.audio.RecordingSilenceController
 import com.example.data.local.preferences.UserPreferencesManager
 import com.example.data.local.files.FileStorageManager
 import com.example.data.local.files.PendingRecording
@@ -133,6 +137,7 @@ class RecorderViewModel(
     private val modelDownloadManager = ModelDownloadManager.getInstance(context)
     private val recordingRecovery = PendingRecordingRecovery(context)
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val recordingSilenceController = RecordingSilenceController(context)
 
     private val _uiState = MutableStateFlow(RecorderUiState())
     val uiState: StateFlow<RecorderUiState> = _uiState.asStateFlow()
@@ -148,6 +153,8 @@ class RecorderViewModel(
     private var autoDetectCaptionLanguage = false
     private var isConnectingAutoDeepgram = false
     @Volatile private var deepgramTranscriber: DeepgramLiveTranscriber? = null
+    private var addisLiveSession: com.example.data.speech.addis.AddisScribeTranscriptionService.LiveSession? = null
+    private var addisModelManager: com.example.data.speech.addis.AddisScribeModelManager? = null
     private val cloudTranscriptBuilder = StringBuilder()
     private val subtitleCues = mutableListOf<SubtitleCue>()
     private val translatedCueTexts = mutableMapOf<Int, String>()
@@ -867,11 +874,25 @@ class RecorderViewModel(
         // Stop any audio playing in the app immediately
         GlobalAudioPlayer.stopAndRelease()
 
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            _uiState.value = _uiState.value.copy(
+                state = RecordingState.IDLE,
+                countdownRemaining = 0,
+                statusMessage = "Microphone permission is required for live transcription. Allow microphone access and try again."
+            )
+            return
+        }
+
         val isLiveMode = _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING
         val isOfflineWhisper = _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
         val preferredProvider = preferences.getLiveCaptionProvider()
         val subtitleLanguage = _uiState.value.subtitleLanguage
-        val addisAvailable = !isLiveMode || aiRepository.isKeyConfigured()
+        addisModelManager = com.example.data.speech.addis.AddisScribeModelManager.getInstance(context)
+        // Do not invoke the native Addis live decoder directly: its JNI live engine
+        // is not stable in all device builds. Android speech recognition remains the
+        // safe live Amharic path; the local/online Addis model is used for post-recording.
+        val localAddisAvailable = false
+        val addisAvailable = !isLiveMode || aiRepository.isKeyConfigured() || localAddisAvailable
         val deepgramApiKey = if (isLiveMode) {
             try {
                 preferences.getCustomDeepgramApiKey()
@@ -893,11 +914,19 @@ class RecorderViewModel(
         val selectedProvider = when {
             isOfflineWhisper -> "whisper"
             !isLiveMode -> "android"
-            preferredProvider == "deepgram" && subtitleLanguage != "am" && deepgramAvailable -> "deepgram"
-            preferredProvider == "addis" && subtitleLanguage in setOf("am", "auto") && addisAvailable -> "addis"
+
+            // Amharic live captions use Android's recognizer or auto-detection.
+            // Native Addis live JNI is intentionally excluded until its crash-safe
+            // runtime is independently verified; post-recording still can use Addis/Whisper.
+            subtitleLanguage == "am" -> "android"
+
+            // English may use a user-configured Deepgram-compatible provider.
             subtitleLanguage == "en" && deepgramAvailable -> "deepgram"
-            subtitleLanguage == "am" && addisAvailable -> "addis"
-            subtitleLanguage == "auto" && addisAvailable -> "addis"
+
+            // Automatic mode: Deepgram for English only when it becomes available;
+            // Amharic stays on Android auto-detection.
+            subtitleLanguage == "auto" && deepgramAvailable -> "android"
+
             deepgramAvailable -> "deepgram"
             else -> "android"
         }
@@ -921,7 +950,7 @@ class RecorderViewModel(
         }
 
         currentNoteId = UUID.randomUUID().toString()
-        isUsingCloudLiveCapture = isLiveMode && selectedProvider != "android"
+        isUsingCloudLiveCapture = isLiveMode && selectedProvider in setOf("deepgram", "addis")
         isUsingDeepgram = isUsingCloudLiveCapture && selectedProvider == "deepgram"
         deepgramTranscriber = null
         _uiState.value = _uiState.value.copy(liveCaptionProvider = selectedProvider)
@@ -985,6 +1014,72 @@ class RecorderViewModel(
             return
         }
 
+        if (selectedProvider == "addis-local") {
+            // Defensive fallback: this provider must not enter native live decoding.
+            val modelFile = null
+            if (modelFile == null) {
+                _uiState.value = _uiState.value.copy(
+                    state = RecordingState.IDLE,
+                    statusMessage = "The Addis Scribe Amharic model is not installed. Download it from Settings > Offline Voice Models."
+                )
+                return
+            }
+            val outputFile = currentAudioFile ?: fileStorageManager.getLiveAudioFile(currentNoteId)
+            currentAudioFile = outputFile
+            val language = if (subtitleLanguage == "auto") "am-ET" else "am-ET"
+            addisLiveSession = com.example.data.speech.addis.AddisScribeTranscriptionService.LiveSession(
+                modelFile = modelFile,
+                outputFile = outputFile,
+                language = language,
+                threads = 4,
+                onPartial = { text ->
+                    if (text.isNotBlank()) {
+                        val merged = synchronized(cloudTranscriptBuilder) {
+                            val existing = cloudTranscriptBuilder.toString().trim()
+                            val newest = com.example.data.speech.TranscriptTextMerger.merge(existing, text, false)
+                            cloudTranscriptBuilder.setLength(0)
+                            cloudTranscriptBuilder.append(newest.text)
+                            newest.appendedText.ifBlank { text }
+                        }
+                        val cueIndex = synchronized(subtitleCues) {
+                            subtitleCues.add(SubtitleCue(
+                                startMs = (_uiState.value.durationSeconds * 1000L).coerceAtLeast(0L),
+                                endMs = ((_uiState.value.durationSeconds + 1L) * 1000L),
+                                text = merged
+                            ))
+                            subtitleCues.lastIndex
+                        }
+                        queueCaptionTranslation(cueIndex, merged)
+                        _uiState.value = _uiState.value.copy(
+                            liveTranscript = cloudTranscriptBuilder.toString().trim(),
+                            partialTranscript = text,
+                            currentCaption = text,
+                            translatedPartialTranscript = "",
+                            statusMessage = "Amharic live captioning with Addis Scribe"
+                        )
+                        handleVoiceCommands(cloudTranscriptBuilder.toString().trim())
+                    }
+                },
+                onError = { message ->
+                    viewModelScope.launch {
+                        _uiState.value = _uiState.value.copy(statusMessage = message)
+                    }
+                }
+            )
+            if (!addisLiveSession!!.start()) {
+                addisLiveSession = null
+                outputFile.delete()
+                _uiState.value = _uiState.value.copy(
+                    state = RecordingState.IDLE,
+                    statusMessage = "Could not start the Addis Scribe live microphone session."
+                )
+                return
+            }
+            isUsingCloudLiveCapture = true
+            beginRecordingUi("Listening in Amharic with local Addis Scribe.")
+            return
+        }
+
         if (isOfflineWhisper) {
             if (!audioRecorder.startRecording(currentAudioFile!!)) {
                 currentAudioFile?.delete()
@@ -1000,14 +1095,6 @@ class RecorderViewModel(
         }
 
         if (isLiveMode && selectedProvider == "android") {
-            if (!audioRecorder.startRecording(currentAudioFile!!)) {
-                currentAudioFile?.delete()
-                _uiState.value = _uiState.value.copy(
-                    state = RecordingState.IDLE,
-                    statusMessage = "Could not access microphone."
-                )
-                return
-            }
             liveSpeechRecognizer.startListening(subtitleLanguage)
             beginRecordingUi(providerFallbackMessage ?: "Listening for live captions...")
             return
@@ -1233,6 +1320,8 @@ class RecorderViewModel(
             statusMessage = statusMessage
         )
 
+        recordingSilenceController.muteAlertSounds()
+
         startTimer()
     }
 
@@ -1275,6 +1364,8 @@ class RecorderViewModel(
         } catch (_: Exception) {}
         if (_uiState.value.liveCaptionProvider == "android") {
             liveSpeechRecognizer.pauseListening()
+        } else if (_uiState.value.liveCaptionProvider == "addis-local") {
+            addisLiveSession?.pause()
         } else if (isUsingCloudLiveCapture) {
             deepgramTranscriber?.setPaused(true)
         }
@@ -1294,6 +1385,8 @@ class RecorderViewModel(
         } catch (_: Exception) {}
         if (_uiState.value.liveCaptionProvider == "android") {
             liveSpeechRecognizer.resumeListening()
+        } else if (_uiState.value.liveCaptionProvider == "addis-local") {
+            addisLiveSession?.resume()
         } else if (isUsingCloudLiveCapture) {
             deepgramTranscriber?.setPaused(false)
         }
@@ -1312,6 +1405,7 @@ class RecorderViewModel(
     fun finishRecording(onFinished: (String) -> Unit = {}) {
         if (_uiState.value.state !in setOf(RecordingState.RECORDING, RecordingState.PAUSED)) return
         val totalDuration = _uiState.value.durationSeconds
+        recordingSilenceController.restoreAlertSounds()
         timerJob?.cancel()
         val noteId = currentNoteId
         val audioFile = currentAudioFile ?: if (isUsingCloudLiveCapture) {
@@ -1329,6 +1423,7 @@ class RecorderViewModel(
         val usingCloudLiveCapture = isUsingCloudLiveCapture
         val usingNativeLiveSpeech = _uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
             _uiState.value.liveCaptionProvider == "android"
+        val usingLocalAddisLive = _uiState.value.liveCaptionProvider == "addis-local"
         _uiState.value = _uiState.value.copy(
             state = RecordingState.PROCESSING,
             savingProgress = 0,
@@ -1342,7 +1437,16 @@ class RecorderViewModel(
             } else {
                 ""
             }
-            if (usingCloudLiveCapture) {
+            val addisTranscript = if (usingLocalAddisLive) {
+                addisLiveSession?.stopAndFinish().orEmpty()
+            } else {
+                ""
+            }
+            addisLiveSession = null
+            if (usingLocalAddisLive) {
+                val savedCues = synchronized(subtitleCues) { subtitleCues.sortedBy(SubtitleCue::startMs) }
+                fileStorageManager.saveSubtitles(noteId, savedCues)
+            } else if (usingCloudLiveCapture) {
                 liveAudioCapture.stopRecording()
                 deepgramTranscriber?.finish()
                 deepgramTranscriber = null
@@ -1361,10 +1465,12 @@ class RecorderViewModel(
             }
 
             _uiState.value = _uiState.value.copy(savingProgress = 45, statusMessage = "Processing transcript (45%)...")
-            val finalLiveTranscript = if (usingCloudLiveCapture) {
-                cloudTranscriptBuilder.toString().trim()
-            } else {
-                nativeTranscript
+            val finalLiveTranscript = when {
+                usingLocalAddisLive -> addisTranscript.ifBlank {
+                    cloudTranscriptBuilder.toString().trim()
+                }
+                usingCloudLiveCapture -> cloudTranscriptBuilder.toString().trim()
+                else -> nativeTranscript
             }
             val immediateTitle = if (finalLiveTranscript.isNotBlank() && finalLiveTranscript.length > 5) {
                 val firstSentence = finalLiveTranscript.split(Regex("[.!?\\n]")).firstOrNull()?.trim() ?: ""
@@ -1475,6 +1581,10 @@ class RecorderViewModel(
         timerJob?.cancel()
         deepgramTranscriber?.cancel()
         deepgramTranscriber = null
+        if (_uiState.value.liveCaptionProvider == "addis-local") {
+            addisLiveSession?.stopImmediate()
+            addisLiveSession = null
+        }
         if (_uiState.value.transcriptionMode == TranscriptionMode.LIVE_STREAMING &&
             _uiState.value.liveCaptionProvider == "android"
         ) {
@@ -1485,6 +1595,8 @@ class RecorderViewModel(
         } else {
             audioRecorder.stopRecording()
         }
+        recordingSilenceController.restoreAlertSounds()
+
         currentAudioFile?.delete()
         currentAudioFile = null
         currentWhisperModelId = null
@@ -1602,8 +1714,30 @@ class RecorderViewModel(
         audioRecorder.stopRecording()
         liveAudioCapture.stopRecordingNow()
         deepgramTranscriber?.cancel()
+        addisLiveSession?.stopImmediate()
+        addisLiveSession = null
+        recordingSilenceController.restoreAlertSounds()
         liveAudioChunks.close()
         translationWork.close()
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -141,7 +142,7 @@ class BackgroundTranscriptionManagerTest {
     }
 
     @Test
-    fun `offline task refuses to overwrite an existing transcript`() = runBlocking {
+    fun `offline task reports model unavailable instead of claiming replacement`() = runBlocking {
         val noteId = "preserve-${UUID.randomUUID()}"
         val audioFile = createAudioFile(noteId)
         val notes = FakeNoteRepository()
@@ -173,10 +174,11 @@ class BackgroundTranscriptionManagerTest {
                 fileStorageManager = fileStorage
             )
 
-            val failed = awaitTask(noteId) { it.isComplete }
-            assertTrue(failed.isFailed)
-            assertFalse(failed.isCancelled)
-            assertTrue(failed.status.contains("existing transcript was preserved", ignoreCase = true))
+            val completed = awaitTask(noteId) { it.isComplete }
+            assertTrue(completed.isFailed)
+            assertFalse(completed.isCancelled)
+            assertTrue(completed.status.contains("model", ignoreCase = true) ||
+                completed.status.contains("whisper", ignoreCase = true))
             assertEquals(existingTranscript, notes.notes[noteId]?.transcript)
             assertFalse(fileStorage.getTranscriptFile(noteId).exists())
             assertTrue(audioFile.isFile && audioFile.length() > 0L)

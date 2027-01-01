@@ -34,8 +34,7 @@ fun ModelDownloadScreen(
     var activeModelDownloading by remember { mutableStateOf<String?>(null) }
 
     val models = listOf(
-        Triple("Addis Assistant Local Speech", "Optimized for Afaan Oromo, Amharic & Local Languages", "https://huggingface.co/addisassistant/local-speech-model/resolve/main/model.onnx"),
-        Triple("OpenAI Whisper Tiny", "Multilingual Speech Recognition for International Languages", "https://huggingface.co/openai/whisper-tiny/resolve/main/model.onnx")
+        Triple("Whisper Small Multilingual", "Recommended for accurate English and Amharic transcription", "https://huggingface.co/ggerganov/whisper.cpp/resolve/80da2d8bfee42b0e836fc3a9890373e5defc00a6/ggml-small.bin")
     )
 
     Scaffold(

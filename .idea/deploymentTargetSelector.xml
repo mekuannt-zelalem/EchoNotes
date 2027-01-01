@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-12-30T11:30:14.962602400Z">
+        <DropdownSelection timestamp="2027-01-01T23:06:06.778906600Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="PhysicalDevice" identifier="serial=RFCRC09L2GK" />
+              <DeviceId pluginId="Default" identifier="serial=192.168.137.122:42521;connection=ef1b1780" />
             </handle>
           </Target>
         </DropdownSelection>
@@ -15,7 +15,12 @@
           <targets>
             <Target type="DEFAULT_BOOT">
               <handle>
-                <DeviceId pluginId="Wireless" identifier="serviceName=adb-RFCRC09L2GK-U9yusf" />
+                <DeviceId pluginId="Default" identifier="serial=192.168.137.122:42521;connection=ef1b1780" />
+              </handle>
+            </Target>
+            <Target type="DEFAULT_BOOT">
+              <handle>
+                <DeviceId pluginId="PhysicalDevice" identifier="serial=RFCRC09L2GK" />
               </handle>
             </Target>
           </targets>

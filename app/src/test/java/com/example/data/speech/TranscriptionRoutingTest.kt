@@ -39,7 +39,7 @@ class TranscriptionRoutingTest {
         preferences.setTranscriptionModelInstalled(TranscriptionModels.WHISPER_TINY, false)
         val modelFile = ModelDownloadManager(context).getWhisperTinyFile()
         modelFile.delete()
-        File(modelFile.parentFile, "${ModelDownloadManager.WHISPER_TINY_FILE}.part").delete()
+        File(modelFile.parentFile, "ggml-small.bin.part").delete()
     }
 
     @After
@@ -176,14 +176,14 @@ class TranscriptionRoutingTest {
         val installed = manager.getWhisperTinyFile()
         installed.parentFile?.mkdirs()
         installed.writeBytes(byteArrayOf(1, 2, 3))
-        File(installed.parentFile, "${ModelDownloadManager.WHISPER_TINY_FILE}.part")
+        File(installed.parentFile, "ggml-small.bin.part")
             .writeBytes(byteArrayOf(4, 5))
         preferences.setTranscriptionModelInstalled(TranscriptionModels.WHISPER_TINY, true, "test")
 
         manager.deleteWhisperTiny()
 
         assertFalse(installed.exists())
-        assertFalse(File(installed.parentFile, "${ModelDownloadManager.WHISPER_TINY_FILE}.part").exists())
+        assertFalse(File(installed.parentFile, "ggml-small.bin.part").exists())
         assertFalse(
             preferences.getInstalledTranscriptionModels().contains(TranscriptionModels.WHISPER_TINY)
         )
@@ -220,7 +220,7 @@ class TranscriptionRoutingTest {
         preferences.setTranscriptionModelInstalled(
             TranscriptionModels.WHISPER_TINY,
             installed = true,
-            modelInfo = "file=${ModelDownloadManager.WHISPER_TINY_FILE};" +
+            modelInfo = "file=ggml-small.bin;" +
                 "size=${ModelDownloadManager.WHISPER_TINY_SIZE};" +
                 "sha256=${ModelDownloadManager.WHISPER_TINY_SHA256};runtime=whisper.cpp"
         )

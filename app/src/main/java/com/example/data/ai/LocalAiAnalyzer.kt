@@ -98,14 +98,24 @@ object LocalAiAnalyzer {
         }
 
         val points = salient
-            .take(3)
+            .take(2)
             .map { synthesizeSentence(it) }
             .distinct()
             .filter { it.isNotBlank() && !it.equals(topicLine, ignoreCase = true) }
-            .joinToString(" ")
 
-        val summary = if (points.isNotBlank()) "$topicLine $points" else topicLine
-        return summary.take(480).trim()
+        val firstPoint = points.firstOrNull()?.let { first ->
+            val words = first.trimEnd('.').split(Regex("\\s+"))
+            if (words.size > 18) words.take(18).joinToString(" ").trimEnd(',', ';', ':', '-') + "."
+            else first
+        }.orEmpty()
+
+        val summary = if (firstPoint.isNotBlank()) "$topicLine $firstPoint" else topicLine
+        val maxSummaryLength = (sentences.joinToString(" ").length * 55 / 100).coerceIn(80, 420)
+        return if (summary.length < sentences.joinToString(" ").length) {
+            summary.take(maxSummaryLength).trim()
+        } else {
+            topicLine.take(maxSummaryLength).trim()
+        }
     }
 
     private fun synthesizeSentence(sentence: String): String {
@@ -178,7 +188,7 @@ object LocalAiAnalyzer {
         Regex("[\\p{L}\\p{N}]+")
             .findAll(sentence.lowercase(Locale.ROOT))
             .map { normalizeToken(it.value) }
-            .filter { it.length > 2 && it !in STOP_WORDS && it !in SUMMARY_FILLER_WORDS }
+            .filter { (it.length >= 2 || it.any { c -> c in '\u1200'..'\u137F' }) && it !in STOP_WORDS && it !in SUMMARY_FILLER_WORDS }
             .distinct()
             .toList()
 

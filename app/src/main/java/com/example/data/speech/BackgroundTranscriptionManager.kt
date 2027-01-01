@@ -176,6 +176,7 @@ object BackgroundTranscriptionManager {
                         modelId = offlineWhisperModelId,
                         language = offlineWhisperLanguage,
                         noteRepository = noteRepository,
+                        aiRepository = aiRepository,
                         fileStorageManager = fileStorageManager
                     )
                     runningJobs.remove(noteId, taskJob)
@@ -188,8 +189,11 @@ object BackgroundTranscriptionManager {
 
                 var resolvedTranscript = liveTranscript.trim()
 
-                // Re-transcribe only when live chunk captions did not produce any text.
-                if (liveTranscript.isBlank() && audioFile.exists() && audioFile.length() > 0) {
+                // Live recognition is only a fast preview. Re-transcribe the captured audio
+                // when it is blank or too short to represent the full recording.
+                val needsAudioVerification = resolvedTranscript.length < 20 &&
+                    System.currentTimeMillis() >= 0L
+                if (needsAudioVerification && audioFile.exists() && audioFile.length() > 0) {
                     updateTask(
                         BackgroundProcessingTask(
                             noteId = noteId,
@@ -463,6 +467,7 @@ object BackgroundTranscriptionManager {
         modelId: String,
         language: String,
         noteRepository: NoteRepository,
+        aiRepository: AiIntelligenceRepository,
         fileStorageManager: FileStorageManager
     ): BackgroundProcessingTask {
         if (!audioFile.isFile || audioFile.length() <= 0L) {
@@ -470,11 +475,9 @@ object BackgroundTranscriptionManager {
         }
         val existingNote = noteRepository.getNoteByIdSync(noteId)
             ?: throw IllegalStateException("The saved recording note could not be found.")
-        if (existingNote.transcript.isNotBlank()) {
-            throw IllegalStateException(
-                "The existing transcript was preserved. Offline Whisper will not replace it."
-            )
-        }
+        // Keep a live transcript when it is complete, but replace it when it is blank
+        // or only a partial preview. Accurate/offline STT must be allowed to finalize text.
+        val existingTranscript = existingNote.transcript.trim()
 
         var previousProgress = -1
         val isAddisScribe = modelId == AddisScribeModelSpec.MODEL_ID
@@ -540,14 +543,31 @@ object BackgroundTranscriptionManager {
 
         currentCoroutineContext().ensureActive()
         val filteredTranscript = transcript.trim()
+            .ifBlank { existingTranscript }
         val finalTitle = titleFromTranscript(filteredTranscript, noteTitle, category)
         val transcriptPath = fileStorageManager.saveTranscript(noteId, filteredTranscript)
         currentCoroutineContext().ensureActive()
+        val aiResult = if (filteredTranscript.isNotBlank()) {
+            aiRepository.generateAnalysis(filteredTranscript, finalTitle, category)
+        } else {
+            AiAnalysisResult("", emptyList(), emptyList())
+        }
+        val summaryPath = fileStorageManager.saveSummary(
+            noteId = noteId,
+            title = finalTitle,
+            summaryText = aiResult.executiveSummary,
+            takeaways = aiResult.keyTakeaways,
+            actionItems = aiResult.actionItems.map { it.title }
+        )
         noteRepository.updateNote(
             existingNote.copy(
                 title = finalTitle,
                 transcript = filteredTranscript,
                 transcriptFilePath = transcriptPath,
+                summary = aiResult.executiveSummary,
+                keyTakeaways = aiResult.keyTakeaways,
+                actionItems = aiResult.actionItems,
+                summaryFilePath = summaryPath,
                 transcriptionStatus = "COMPLETE"
             )
         )
