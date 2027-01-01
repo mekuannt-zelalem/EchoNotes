@@ -25,3 +25,9 @@
 -keepclassmembers class com.example.data.local.db.ActionItemJson { *; }
 
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+
+# JNI entry points are resolved by exact class and method names from native-lib.cpp.
+-keep class com.example.data.speech.WhisperTranscriptionEngine { *; }
+-keepclasseswithmembernames class * {
+    native <methods>;
+}

@@ -42,7 +42,7 @@ class UserPreferencesManager(context: Context) {
         private const val KEY_CUSTOM_DEEPGRAM_API_KEY = "custom_deepgram_api_key"
         private const val KEY_LIVE_CAPTION_PROVIDER = "live_caption_provider"
         private const val DEEPGRAM_KEY_ALIAS = "echonotes_deepgram_key"
-        
+
         private const val KEY_SUBTITLE_LANGUAGE = "subtitle_language"
         private const val KEY_TRANSLATION_ENABLED = "translation_enabled"
         private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
@@ -52,6 +52,7 @@ class UserPreferencesManager(context: Context) {
         private const val KEY_INTERFACE_SCALE = "interface_scale"
         private const val KEY_BATTERY_SAVER_ENABLED = "battery_saver_enabled"
         private const val KEY_ANIMATION_MODE = "animation_mode"
+        private const val KEY_OFFLINE_WHISPER_MODEL = "offline_whisper_model"
         private const val KEY_TRANSCRIPTION_LANGUAGE = "transcription_language"
         private const val KEY_TRANSCRIPTION_MODEL = "transcription_model"
         private const val KEY_TRANSCRIPTION_MODE = "transcription_mode"
@@ -295,5 +296,10 @@ class UserPreferencesManager(context: Context) {
         prefs.edit().putString(KEY_ANIMATION_MODE, mode.preferenceValue).apply()
         _animationMode.value = mode
     }
+    fun getOfflineWhisperModel(): String =
+        prefs.getString(KEY_OFFLINE_WHISPER_MODEL, "whisper-base") ?: "whisper-base"
 
+    fun setOfflineWhisperModel(modelId: String) {
+        prefs.edit().putString(KEY_OFFLINE_WHISPER_MODEL, modelId).apply()
+    }
 }

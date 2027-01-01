@@ -92,7 +92,7 @@ object LocalAiAnalyzer {
     ): String {
         val topicWords = topTopicWords(sentences)
         val topicLine = when {
-            topicWords.isNotEmpty() -> "This recording covers ${formatTopic(topicWords)}."
+            topicWords.isNotEmpty() -> "This recording is mainly about ${formatTopic(topicWords)}."
             noteTitle.isNotBlank() -> "This recording discusses ${noteTitle.trim().trimEnd('.', '!', '?')}."
             else -> "This recording outlines key discussions and updates."
         }
@@ -233,7 +233,7 @@ object LocalAiAnalyzer {
     private fun formatTasksReply(sentences: List<String>, keywords: List<String>): String {
         val taskSentences = sentences.filter { hasTaskCue(it) }
         if (taskSentences.isEmpty()) {
-            return "That detail was not mentioned in this recording."
+            return "That detail was not mentioned in the note."
         }
         val matched = if (keywords.isEmpty()) {
             taskSentences
@@ -254,7 +254,7 @@ object LocalAiAnalyzer {
             cueScore(sentence.lowercase(Locale.ROOT), DECISION_CUES) > 0
         }
         if (cueSentences.isEmpty()) {
-            return "That detail was not mentioned in this recording."
+            return "That detail was not mentioned in the note."
         }
         val matched = if (keywords.isEmpty()) cueSentences else cueSentences.filter { keywordScore(it, keywords) > 0 }.ifEmpty { cueSentences }
         val top = matched
@@ -269,7 +269,7 @@ object LocalAiAnalyzer {
     private fun formatDeadlinesReply(sentences: List<String>, keywords: List<String>): String {
         val dateMatches = sentences.filter { hasDateCue(it.lowercase(Locale.ROOT)) }
         if (dateMatches.isEmpty()) {
-            return "That detail was not mentioned in this recording."
+            return "That detail was not mentioned in the note."
         }
         val matched = if (keywords.isEmpty()) dateMatches else dateMatches.filter { keywordScore(it, keywords) > 0 }.ifEmpty { dateMatches }
         val top = matched
@@ -303,7 +303,7 @@ object LocalAiAnalyzer {
         }.filter { it.third > 0 }
 
         if (scored.isEmpty()) {
-            return "That detail was not mentioned in this recording."
+            return "That detail was not mentioned in the note."
         }
 
         val bestSentence = scored.maxByOrNull { it.third }?.second.orEmpty()
