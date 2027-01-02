@@ -113,6 +113,7 @@ class RecorderViewModel(
 
     private companion object {
         const val MAX_UPLOADED_AUDIO_BYTES = 2L * 1024L * 1024L * 1024L
+        const val MAX_RECORDING_SECONDS = 30L * 60L
     }
 
     private sealed interface LiveChunkWork {
@@ -398,12 +399,6 @@ class RecorderViewModel(
     fun uploadAndTranscribe(uri: Uri) {
         if (_uiState.value.state != RecordingState.IDLE) return
         val offlineWhisper = _uiState.value.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
-        if (!offlineWhisper && !aiRepository.isKeyConfigured()) {
-            _uiState.value = _uiState.value.copy(
-                statusMessage = "Imported-audio transcription is unavailable: Addis Scribe has no supported Android runtime in this build, and the legacy Addis Scribe provider is not configured."
-            )
-            return
-        }
 
         _uiState.value = _uiState.value.copy(
             state = RecordingState.PROCESSING,
@@ -516,64 +511,34 @@ class RecorderViewModel(
                     )
                     return@launch
                 }
-                _uiState.value = _uiState.value.copy(
-                    statusMessage = if (audioFile.length() > 20L * 1024L * 1024L) {
-                        "Uploading & processing $fileMb MB audio file with Addis Scribe AI..."
-                    } else {
-                        "Transcribing audio file ($fileMb MB)..."
-                    }
-                )
-                val transcript = aiRepository.transcribeAudioFallback(audioFile.absolutePath).trim()
-                if (transcript.isBlank()) throw IllegalStateException("No speech was detected in the uploaded audio.")
-
-                var translated = ""
-                var translationWarning: String? = null
-                val state = _uiState.value
-                if (state.translationEnabled) {
-                    _uiState.value = state.copy(statusMessage = "Translating transcript...")
-                    try {
-                        translated = translateLongTranscript(transcript, state.translationLanguage)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        translationWarning = e.localizedMessage ?: "Check the Addis Scribe backend URL and server status."
-                    }
-                }
-
                 val duration = withContext(Dispatchers.IO) { mediaDurationSeconds(audioFile) } ?: 0L
-                val firstSentence = transcript.split(Regex("[.!?\\n]")).firstOrNull()?.trim().orEmpty()
-                val title = if (firstSentence.length in 5..35) firstSentence
-                    else if (firstSentence.length > 35) firstSentence.take(32) + "..."
-                    else transcript.take(28) + "..."
-                val transcriptPath = withContext(Dispatchers.IO) {
-                    fileStorageManager.saveTranscript(noteId, transcript)
-                }
-
-                noteRepository.saveNote(
-                    Note(
-                        id = noteId,
-                        title = title.ifBlank { "Uploaded Voice Note" },
-                        transcript = transcript,
-                        transcriptFilePath = transcriptPath,
-                        summary = "",
-                        keyTakeaways = emptyList(),
-                        actionItems = emptyList(),
-                        summaryFilePath = "",
-                        audioFilePath = audioFile.absolutePath,
-                        durationSeconds = duration,
-                        category = _uiState.value.selectedCategory,
-                        timestamp = System.currentTimeMillis()
-                    )
+                val initialNote = Note(
+                    id = noteId,
+                    title = "Uploaded ${audioFile.extension.uppercase(Locale.ROOT)} Voice Note",
+                    transcript = "",
+                    audioFilePath = audioFile.absolutePath,
+                    durationSeconds = duration,
+                    category = _uiState.value.selectedCategory,
+                    timestamp = System.currentTimeMillis(),
+                    transcriptionStatus = "PENDING"
                 )
-
+                noteRepository.saveNote(initialNote)
+                com.example.data.speech.BackgroundTranscriptionManager.startBackgroundTranscription(
+                    context = context,
+                    noteId = noteId,
+                    durationSeconds = duration,
+                    category = _uiState.value.selectedCategory,
+                    liveTranscript = "",
+                    audioFilePath = audioFile.absolutePath,
+                    noteRepository = noteRepository,
+                    aiRepository = aiRepository,
+                    fileStorageManager = fileStorageManager
+                )
                 _uiState.value = _uiState.value.copy(
                     state = RecordingState.IDLE,
                     durationSeconds = duration,
-                    liveTranscript = transcript,
-                    translatedTranscript = translated,
-                    statusMessage = translationWarning?.let {
-                        "Audio transcribed, but translation failed: $it"
-                    } ?: "Audio uploaded and transcribed successfully.",
+                    liveTranscript = "",
+                    statusMessage = "Audio file uploaded. Transcription is running in the background.",
                     completedNoteId = noteId
                 )
             } catch (e: CancellationException) {
@@ -1345,10 +1310,19 @@ class RecorderViewModel(
             while (isActive) {
                 delay(1000)
                 if (_uiState.value.state == RecordingState.RECORDING) {
-                    recordingRecovery.updateDuration(_uiState.value.durationSeconds + 1)
-                    _uiState.value = _uiState.value.copy(
-                        durationSeconds = _uiState.value.durationSeconds + 1
-                    )
+                    val nextDuration = _uiState.value.durationSeconds + 1
+                    recordingRecovery.updateDuration(nextDuration)
+                    _uiState.value = _uiState.value.copy(durationSeconds = nextDuration)
+
+                    if (nextDuration >= MAX_RECORDING_SECONDS) {
+                        finishRecording { _ ->
+                            startRecording()
+                            _uiState.value = _uiState.value.copy(
+                                statusMessage = "30-minute limit reached. Saved the recording and started a new one."
+                            )
+                        }
+                        return@launch
+                    }
                 }
             }
         }

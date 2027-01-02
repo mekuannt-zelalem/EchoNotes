@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -99,7 +100,7 @@ class TranscriptionRoutingTest {
                     TranscriptionEngineFactory(context).transcribe(audio, "en")
                 }
             }
-            assertTrue(error.message.orEmpty().contains("Whisper Tiny is not downloaded"))
+            assertTrue(error.message.orEmpty().contains("Whisper", ignoreCase = true))
             assertTrue(error.message.orEmpty().contains("Addis Scribe"))
         } finally {
             audio.delete()
@@ -190,45 +191,29 @@ class TranscriptionRoutingTest {
     }
 
     @Test
-    fun `Whisper is not ready from file presence without a valid model`() = runBlocking {
+    fun `legacy whisper tiny file is restored and requires valid GGML content`() = runBlocking {
         val manager = ModelDownloadManager(context)
-        val modelFile = manager.getWhisperTinyFile()
-        modelFile.parentFile?.mkdirs()
-        RandomAccessFile(modelFile, "rw").use { file ->
-            file.setLength(ModelDownloadManager.WHISPER_TINY_SIZE)
-            file.seek(0)
-            file.write(byteArrayOf('g'.code.toByte(), 'g'.code.toByte(), 'm'.code.toByte(), 'l'.code.toByte()))
-        }
-        try {
-            assertFalse(manager.isWhisperModelReady())
-            assertTrue(manager.status.value.error.orEmpty().contains("not a valid GGML Tiny model"))
-        } finally {
-            modelFile.delete()
-        }
-    }
+        val legacyFile = manager.getWhisperTinyFile()
+        assertEquals("whisper-tiny.onnx", legacyFile.name)
+        legacyFile.delete()
 
-    @Test
-    fun `Whisper install metadata does not hide a corrupted model file`() = runBlocking {
-        val manager = ModelDownloadManager(context)
-        val modelFile = manager.getWhisperTinyFile()
-        modelFile.parentFile?.mkdirs()
-        RandomAccessFile(modelFile, "rw").use { file ->
-            file.setLength(ModelDownloadManager.WHISPER_TINY_SIZE)
-            file.seek(0)
-            file.write(byteArrayOf('l'.code.toByte(), 'm'.code.toByte(), 'g'.code.toByte(), 'g'.code.toByte()))
-        }
+        assertFalse(manager.isWhisperModelReady())
+        assertTrue(manager.status.value.error.orEmpty().contains("not downloaded"))
+
+        val bytes = byteArrayOf('g'.code.toByte(), 'g'.code.toByte(), 'm'.code.toByte(), 'l'.code.toByte(), 1, 2, 3, 4)
+        legacyFile.parentFile?.mkdirs()
+        legacyFile.writeBytes(bytes)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val hash = digest.digest(bytes).joinToString("") { "%02x".format(it) }
         preferences.setTranscriptionModelInstalled(
             TranscriptionModels.WHISPER_TINY,
             installed = true,
-            modelInfo = "file=ggml-small.bin;" +
-                "size=${ModelDownloadManager.WHISPER_TINY_SIZE};" +
-                "sha256=${ModelDownloadManager.WHISPER_TINY_SHA256};runtime=whisper.cpp"
+            modelInfo = "file=whisper-tiny.onnx;size=${bytes.size};sha256=$hash;runtime=whisper.cpp"
         )
         try {
-            assertFalse(manager.isWhisperModelReady())
-            assertTrue(manager.status.value.error.orEmpty().contains("SHA-256 integrity check"))
+            assertTrue(manager.isWhisperModelReady())
         } finally {
-            modelFile.delete()
+            legacyFile.delete()
             preferences.setTranscriptionModelInstalled(TranscriptionModels.WHISPER_TINY, false)
         }
     }

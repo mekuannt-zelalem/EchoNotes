@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Subtitles
@@ -80,6 +81,11 @@ fun RecorderScreen(
     val uiState by viewModel.uiState.collectAsState()
     val currentUiState by rememberUpdatedState(uiState)
     val context = LocalContext.current
+    val audioFilePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) viewModel.uploadAndTranscribe(uri)
+    }
 
     var hasMicPermission by remember {
         mutableStateOf(
@@ -337,6 +343,45 @@ fun RecorderScreen(
                                 color = if (isSelected) StitchCyan else StitchTextSecondary
                             )
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = StitchSurface,
+                    border = BorderStroke(1.dp, StitchCardOutline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = uiState.state == RecordingState.IDLE) {
+                            audioFilePicker.launch(
+                                arrayOf(
+                                    "audio/*",
+                                    "video/mp4",
+                                    "application/ogg",
+                                    "application/x-flac"
+                                )
+                            )
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.UploadFile,
+                            contentDescription = null,
+                            tint = WavelogsAccentOrange,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Upload voice file & transcribe",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = StitchTextPrimary
+                        )
                     }
                 }
 

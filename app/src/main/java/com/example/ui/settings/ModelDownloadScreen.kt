@@ -34,6 +34,7 @@ fun ModelDownloadScreen(
     var activeModelDownloading by remember { mutableStateOf<String?>(null) }
 
     val models = listOf(
+        Triple("OpenAI Whisper Tiny (legacy)", "Fast multilingual GGML Tiny model (saved as whisper-tiny.onnx)", com.example.data.ai.ModelDownloadManager.LEGACY_TINY_URL),
         Triple("Whisper Small Multilingual", "Recommended for accurate English and Amharic transcription", "https://huggingface.co/ggerganov/whisper.cpp/resolve/80da2d8bfee42b0e836fc3a9890373e5defc00a6/ggml-small.bin")
     )
 

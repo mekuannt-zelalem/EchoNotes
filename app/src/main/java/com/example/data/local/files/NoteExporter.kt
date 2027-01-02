@@ -332,6 +332,51 @@ object NoteExporter {
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
+    fun saveTranscriptToDownloads(context: Context, note: Note): Uri {
+        val displayName = "${sanitizeFileName(note.title)}_transcript.txt"
+        val content = note.transcript
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, displayName)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(
+                    android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                    "${android.os.Environment.DIRECTORY_DOWNLOADS}/EchoNotes"
+                )
+                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = context.contentResolver.insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                values
+            )
+            if (uri != null) {
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    output.write(content.toByteArray(Charsets.UTF_8))
+                }
+                values.clear()
+                values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+                return uri
+            }
+        }
+
+        val dir = File(
+            context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: context.cacheDir,
+            "EchoNotes"
+        )
+        if (!dir.exists()) dir.mkdirs()
+        val file = File(dir, displayName)
+        file.writeText(content, Charsets.UTF_8)
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
+    fun exportTranscriptText(context: Context, note: Note): Uri {
+        val file = File(getExportDir(context), "${sanitizeFileName(note.title)}_transcript.txt")
+        file.writeText(note.transcript)
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
     fun exportToSrt(context: Context, note: Note, cues: List<SubtitleCue>): Uri {
         return exportSubtitleFile(context, note, "srt", formatSrtContent(cues))
     }

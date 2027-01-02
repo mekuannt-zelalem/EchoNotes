@@ -516,6 +516,84 @@ fun OfflineVoiceModelsScreen(
                         )
                     }
                 }
+
+                // Restored legacy Whisper Tiny (GGML content stored as whisper-tiny.onnx)
+                item(key = "legacy-whisper-tiny") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                        border = BorderStroke(1.dp, StitchCardOutline)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "LEGACY WHISPER TINY",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = WavelogsAccentOrange
+                            )
+                            Text(
+                                text = "whisper-tiny.onnx (restored)",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                text = "Optional fast multilingual GGML Tiny model verified by SHA-256. Used by legacy Whisper transcription when selected.",
+                                fontSize = 13.sp,
+                                color = StitchTextSecondary
+                            )
+
+                            if (uiState.legacyTinyDownloading) {
+                                Text(
+                                    text = "Downloading: ${(uiState.legacyTinyProgress * 100).toInt()}%",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StitchTextPrimary
+                                )
+                                LinearProgressIndicator(
+                                    progress = { uiState.legacyTinyProgress.coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedButton(
+                                    onClick = { viewModel.cancelLegacyTinyDownload() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Cancel download")
+                                }
+                            } else if (uiState.legacyTinyInstalled) {
+                                Text(
+                                    text = "Installed and verified",
+                                    color = Color(0xFF16A34A),
+                                    fontWeight = FontWeight.Bold
+                                )
+                                OutlinedButton(
+                                    onClick = { viewModel.deleteLegacyTinyModel() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Remove legacy model")
+                                }
+                            } else {
+                                Button(
+                                    onClick = { viewModel.startLegacyTinyDownload() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = WavelogsAccentOrange
+                                    )
+                                ) {
+                                    Text("Download Whisper Tiny")
+                                }
+                            }
+
+                            uiState.legacyTinyError?.let { error ->
+                                Text(text = error, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+
                 // Model List
                 items(filteredModels, key = WhisperModelSpec::id) { model ->
                     val isSelected = model.id == selectedModelId

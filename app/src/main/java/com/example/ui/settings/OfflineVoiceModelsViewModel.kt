@@ -11,6 +11,8 @@ import com.example.data.speech.model.WhisperModelSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class OfflineVoiceModelsUiState(
@@ -25,20 +27,27 @@ data class OfflineVoiceModelsUiState(
     val errorMessage: String? = null,
     val addisStatus: ModelDownloadStatus = ModelDownloadStatus.NotDownloaded,
     val addisSupported: Boolean = AddisScribeModelSpec.isSupportedDevice,
-    val addisUsedStorageBytes: Long = 0L
+    val addisUsedStorageBytes: Long = 0L,
+    val legacyTinyInstalled: Boolean = false,
+    val legacyTinyDownloading: Boolean = false,
+    val legacyTinyProgress: Float = 0f,
+    val legacyTinyError: String? = null
 )
 
 class OfflineVoiceModelsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val downloadManager = ModelDownloadManager.getInstance(application)
     private val addisManager = AddisScribeModelManager.getInstance(application)
+    private val legacyTinyManager = com.example.data.ai.ModelDownloadManager(application)
+    private var legacyTinyProgressJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         OfflineVoiceModelsUiState(
             models = downloadManager.getModels(),
             selectedModelId = downloadManager.getSelectedModelId(),
             availableStorageBytes = downloadManager.getAvailableStorageBytes(),
-            usedStorageBytes = downloadManager.getUsedStorageBytes()
+            usedStorageBytes = downloadManager.getUsedStorageBytes(),
+            legacyTinyInstalled = legacyTinyManager.isWhisperModelReady()
         )
     )
     val uiState: StateFlow<OfflineVoiceModelsUiState> = _uiState.asStateFlow()
@@ -126,6 +135,58 @@ class OfflineVoiceModelsViewModel(application: Application) : AndroidViewModel(a
     fun cancelAddisDownload() = addisManager.cancelDownload()
     fun deleteAddisModel() {
         addisManager.deleteModel()
+        refreshStorage()
+    }
+
+    fun startLegacyTinyDownload() {
+        if (_uiState.value.legacyTinyDownloading) return
+        legacyTinyProgressJob?.cancel()
+        legacyTinyProgressJob = viewModelScope.launch {
+            legacyTinyManager.downloadProgress.collect { progress ->
+                _uiState.update { it.copy(legacyTinyProgress = progress) }
+            }
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    legacyTinyDownloading = true,
+                    legacyTinyProgress = 0f,
+                    legacyTinyError = null
+                )
+            }
+            val file = legacyTinyManager.downloadModel(
+                "OpenAI Whisper Tiny",
+                com.example.data.ai.ModelDownloadManager.LEGACY_TINY_URL
+            )
+            legacyTinyProgressJob?.cancel()
+            legacyTinyProgressJob = null
+            _uiState.update {
+                it.copy(
+                    legacyTinyDownloading = false,
+                    legacyTinyInstalled = file != null && legacyTinyManager.isWhisperModelReady(),
+                    legacyTinyProgress = 1f,
+                    legacyTinyError = legacyTinyManager.status.value.error
+                )
+            }
+        }
+    }
+
+    fun cancelLegacyTinyDownload() {
+        legacyTinyManager.cancelDownload()
+        legacyTinyProgressJob?.cancel()
+        legacyTinyProgressJob = null
+        _uiState.update {
+            it.copy(
+                legacyTinyDownloading = false,
+                legacyTinyProgress = 0f,
+                legacyTinyInstalled = legacyTinyManager.isWhisperModelReady()
+            )
+        }
+    }
+
+    fun deleteLegacyTinyModel() {
+        legacyTinyManager.deleteWhisperTiny()
+        _uiState.update { it.copy(legacyTinyInstalled = false, legacyTinyError = null) }
         refreshStorage()
     }
 }

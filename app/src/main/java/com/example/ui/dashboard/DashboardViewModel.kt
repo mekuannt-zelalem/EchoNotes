@@ -244,13 +244,6 @@ class DashboardViewModel(
 
     fun importAudio(uri: Uri) {
         if (_audioImportState.value.isImporting) return
-        if (!aiRepository.isKeyConfigured()) {
-            _audioImportState.value = AudioImportUiState(
-                message = "Add a Gemini API key in Settings before importing audio for transcription.",
-                isError = true
-            )
-            return
-        }
 
         _audioImportState.value = AudioImportUiState(
             isImporting = true,
@@ -353,6 +346,9 @@ class DashboardViewModel(
                 }
             }
             val durationSeconds = mediaDurationSeconds(targetFile)
+            if (durationSeconds > 30L * 60L) {
+                throw IOException("Audio longer than 30 minutes is not supported. Split the file and import each part.")
+            }
             val title = displayName.substringBeforeLast('.', displayName)
                 .trim()
                 .ifBlank { "Imported voice note" }

@@ -143,12 +143,31 @@ fun NoteDetailScreen(
                                 .clip(CircleShape)
                                 .background(StitchSurface)
                                 .border(1.dp, StitchCardOutline, CircleShape)
-                                .clickable { },
+                                .clickable {
+                                    note?.let { currentNote ->
+                                        val uri = com.example.data.local.files.NoteExporter
+                                            .saveTranscriptToDownloads(context, currentNote)
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Transcript saved to Downloads/EchoNotes",
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            putExtra(Intent.EXTRA_SUBJECT, "${currentNote.title} transcript")
+                                        }
+                                        context.startActivity(
+                                            Intent.createChooser(sendIntent, "Export transcript")
+                                        )
+                                    }
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreHoriz,
-                                contentDescription = "More options",
+                                contentDescription = "Export transcript file",
                                 tint = StitchTextPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
