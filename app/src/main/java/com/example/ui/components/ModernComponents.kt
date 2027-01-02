@@ -85,8 +85,6 @@ fun BottomNavigationBar(
         Triple("Home", Screen.Dashboard.route, Icons.Default.Home),
         Triple("Favorites", Screen.Favorites.route, Icons.Default.Favorite),
         Triple("Record", Screen.Recorder.route, Icons.Default.Mic),
-        Triple("Study AI", Screen.AiStudyAssistant.route, Icons.Default.School),
-        Triple("Translate", Screen.Translation.route, Icons.Default.Translate),
         Triple("Settings", Screen.Settings.route, Icons.Default.Settings)
     )
 
