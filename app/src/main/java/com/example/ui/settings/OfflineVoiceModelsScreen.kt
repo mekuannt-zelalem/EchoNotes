@@ -501,7 +501,6 @@ private fun ModelCard(
             }
             val err = if (downloadStatusState is ModelDownloadManager.DownloadStatus.Error) downloadStatusState.error else null
             if (!err.isNullOrBlank() &&
-                active &&
                 downloadStatusState.modelId == TranscriptionModels.WHISPER_TINY
             ) {
                 Text(err, color = MaterialTheme.colorScheme.error)

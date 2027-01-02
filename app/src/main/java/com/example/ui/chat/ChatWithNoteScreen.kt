@@ -1,4 +1,4 @@
-package com.example.ui.chat
+﻿package com.example.ui.chat
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -18,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,7 +102,7 @@ fun ChatWithNoteScreen(
                         val durationMin = (note?.durationSeconds ?: 158L) / 60
                         val durationSec = (note?.durationSeconds ?: 158L) % 60
                         val durationStr = String.format(java.util.Locale.getDefault(), "%02d:%02d", durationMin, durationSec)
-                        val subtitleText = if (note != null) "${note.title} • $durationStr" else "What Is An LLM? • 02:38"
+                        val subtitleText = if (note != null) "${note.title} â€¢ $durationStr" else "What Is An LLM? â€¢ 02:38"
                         Text(
                             text = subtitleText,
                             fontSize = 12.sp,
@@ -273,157 +272,58 @@ fun ChatWithNoteScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // If messages are empty, show default preview conversation matching the HTML design
-            if (uiState.messages.isEmpty()) {
-                // User message bubble
+            uiState.errorMessage?.let { error ->
                 item {
-                    Row(
+                    Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        shape = RoundedCornerShape(16.dp),
+                        color = StitchRed.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, StitchRed.copy(alpha = 0.35f))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color(0xFFFF7A4D), WavelogsAccentOrange)
-                                    )
-                                )
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Text(
-                                text = "What were the main points?",
-                                fontSize = 14.sp,
-                                color = Color.White
-                            )
-                        }
+                        Text(
+                            text = error,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            fontSize = 13.sp,
+                            color = StitchRed,
+                            lineHeight = 18.sp
+                        )
                     }
                 }
+            }
 
-                // Assistant Response Card
+            if (uiState.messages.isEmpty() && !uiState.isSending) {
                 item {
-                    Row(
+                    Card(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = StitchSurface),
+                        border = BorderStroke(1.dp, StitchCardOutline)
                     ) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = StitchSurface),
-                            border = BorderStroke(1.dp, StitchCardOutline)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = WavelogsAccentOrange,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = "KEY TAKEAWAYS",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = StitchTextSecondary,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
-
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = "Source of AI Information",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = StitchTextPrimary
-                                        )
-                                        Text(
-                                            text = "Large Language Models are trained on massive datasets of public text, books, and articles to learn grammar, facts, and reasoning patterns.",
-                                            fontSize = 14.sp,
-                                            color = StitchTextSecondary,
-                                            lineHeight = 20.sp
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(1.dp)
-                                            .background(StitchCardOutline)
-                                    )
-
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = "How AI Actually Works",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = StitchTextPrimary
-                                        )
-                                        Text(
-                                            text = "Rather than retrieving stored answers, the model predicts the next most probable token in a sequence based on context and learned weights.",
-                                            fontSize = 14.sp,
-                                            color = StitchTextSecondary,
-                                            lineHeight = 20.sp
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(1.dp)
-                                            .background(StitchCardOutline)
-                                    )
-
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = "Limitations & Risks",
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = StitchTextPrimary
-                                        )
-                                        Text(
-                                            text = "Models can occasionally hallucinate plausible-sounding inaccuracies and reflect biases present in their training data, requiring human verification.",
-                                            fontSize = 14.sp,
-                                            color = StitchTextSecondary,
-                                            lineHeight = 20.sp
-                                        )
-                                    }
-                                }
-
-                                // Timestamp Citation Pill
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = StitchSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PlayCircle,
-                                            contentDescription = null,
-                                            tint = WavelogsAccentOrange,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "00:45 - 02:10",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = StitchTextPrimary
-                                        )
-                                    }
-                                }
-                            }
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = WavelogsAccentOrange,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                text = "Chat with this note",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = StitchTextPrimary
+                            )
+                            Text(
+                                text = "Ask a specific question about this note. The AI answers only from this note's transcript, or tells you when the note does not mention it.",
+                                fontSize = 14.sp,
+                                color = StitchTextSecondary,
+                                lineHeight = 20.sp
+                            )
                         }
                     }
                 }
@@ -491,6 +391,38 @@ fun ChatWithNoteScreen(
                                         fontSize = 14.sp,
                                         color = StitchTextSecondary,
                                         lineHeight = 20.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (uiState.isSending) {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = StitchSurface,
+                                border = BorderStroke(1.dp, StitchCardOutline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        color = WavelogsAccentOrange,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Text(
+                                        text = "Thinking...",
+                                        fontSize = 14.sp,
+                                        color = StitchTextSecondary
                                     )
                                 }
                             }

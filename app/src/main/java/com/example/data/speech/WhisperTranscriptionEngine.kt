@@ -1,4 +1,4 @@
-package com.example.data.speech
+﻿package com.example.data.speech
 
 import android.content.Context
 import com.example.data.ai.ModelDownloadManager

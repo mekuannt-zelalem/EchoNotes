@@ -428,14 +428,6 @@ class NoteDetailViewModel(
         }
     }
 
-    fun updateCategory(newCategory: String) {
-        val currentNote = _uiState.value.note ?: return
-        viewModelScope.launch {
-            val updated = currentNote.copy(category = newCategory, updatedAt = System.currentTimeMillis())
-            noteRepository.updateNote(updated)
-        }
-    }
-
     fun retranscribeAudio() {
         val currentNote = _uiState.value.note ?: return
         if (_uiState.value.isRegeneratingAi) return
@@ -450,7 +442,7 @@ class NoteDetailViewModel(
 
         if (!aiRepository.isKeyConfigured()) {
             _uiState.value = _uiState.value.copy(
-                transcriptEditError = "Configure the Addis Scribe backend in Settings > Hybrid AI to re-transcribe Amharic audio."
+                transcriptEditError = "Configure a Gemini API key in Settings to re-transcribe audio."
             )
             return
         }

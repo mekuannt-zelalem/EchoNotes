@@ -7,9 +7,62 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+fun findEnvGeminiKey(): String {
+  // 1. Root .env file
+  val rootEnv = rootProject.file(".env")
+  if (rootEnv.exists()) {
+    rootEnv.readLines().forEach { line ->
+      val trimmed = line.trim()
+      if (trimmed.startsWith("GEMINI_API_KEY=") && !trimmed.startsWith("#")) {
+        val raw = trimmed.substringAfter("GEMINI_API_KEY=").trim().trim('"', '\'')
+        if (raw.isNotBlank() && raw != "MY_GEMINI_API_KEY" && raw != "DEFAULT_API_KEY") {
+          return raw
+        }
+      }
+    }
+  }
+
+  // 2. App .env file
+  val appEnv = file(".env")
+  if (appEnv.exists()) {
+    appEnv.readLines().forEach { line ->
+      val trimmed = line.trim()
+      if (trimmed.startsWith("GEMINI_API_KEY=") && !trimmed.startsWith("#")) {
+        val raw = trimmed.substringAfter("GEMINI_API_KEY=").trim().trim('"', '\'')
+        if (raw.isNotBlank() && raw != "MY_GEMINI_API_KEY" && raw != "DEFAULT_API_KEY") {
+          return raw
+        }
+      }
+    }
+  }
+
+  // 3. local.properties
+  val localProps = rootProject.file("local.properties")
+  if (localProps.exists()) {
+    localProps.readLines().forEach { line ->
+      val trimmed = line.trim()
+      if (trimmed.startsWith("GEMINI_API_KEY=") && !trimmed.startsWith("#")) {
+        val raw = trimmed.substringAfter("GEMINI_API_KEY=").trim().trim('"', '\'')
+        if (raw.isNotBlank() && raw != "MY_GEMINI_API_KEY" && raw != "DEFAULT_API_KEY") {
+          return raw
+        }
+      }
+    }
+  }
+
+  // 4. System environment variable
+  val sysEnv = System.getenv("GEMINI_API_KEY")?.trim()?.trim('"', '\'') ?: ""
+  if (sysEnv.isNotBlank() && sysEnv != "MY_GEMINI_API_KEY" && sysEnv != "DEFAULT_API_KEY") {
+    return sysEnv
+  }
+
+  return ""
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
+  ndkVersion = "30.0.16248370"
 
   defaultConfig {
     applicationId = "com.aistudio.echonotes.kzvbx"
@@ -19,7 +72,26 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    externalNativeBuild {
+      cmake {
+        cppFlags += "-O3 -DGGML_USE_ACCELERATE=0"
+        arguments += listOf("-DANDROID_STL=c++_shared")
+      }
+    }
+    ndk {
+      abiFilters.addAll(setOf("armeabi-v7a", "arm64-v8a", "x86_64"))
+    }
 
+    val localGeminiKey = findEnvGeminiKey()
+    if (localGeminiKey.isNotEmpty()) {
+      buildConfigField("String", "GEMINI_API_KEY", "\"$localGeminiKey\"")
+    } }
+
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp_native/CMakeLists.txt")
+      version = "3.22.1"
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

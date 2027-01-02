@@ -1,4 +1,4 @@
-package com.example.ui.recorder
+﻿package com.example.ui.recorder
 
 import android.Manifest
 import android.content.Intent
@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -63,6 +65,7 @@ import com.example.util.findActivity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -76,6 +79,7 @@ fun RecorderScreen(
     onNavigate: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val currentUiState by rememberUpdatedState(uiState)
     val context = LocalContext.current
 
     var hasMicPermission by remember {
@@ -109,25 +113,39 @@ fun RecorderScreen(
         }
     }
 
+    val exitRecorder: () -> Unit = {
+        GlobalAudioPlayer.stopAndRelease()
+        when (uiState.state) {
+            RecordingState.RECORDING,
+            RecordingState.PAUSED -> viewModel.finishRecording()
+            RecordingState.CONNECTING,
+            RecordingState.COUNTDOWN -> {
+                viewModel.cancelRecording()
+                onNavigateBack()
+            }
+            RecordingState.PROCESSING -> Unit
+            else -> onNavigateBack()
+        }
+    }
+
     DisposableEffect(Unit) {
         GlobalAudioPlayer.stopAndRelease()
         onDispose {
-            if (uiState.completedNoteId == null) {
+            if (currentUiState.completedNoteId == null) {
                 GlobalAudioPlayer.stopAndRelease()
             }
-            if (uiState.state == RecordingState.CONNECTING ||
-                uiState.state == RecordingState.RECORDING ||
-                uiState.state == RecordingState.PAUSED
-            ) {
-                viewModel.cancelRecording()
+            when (currentUiState.state) {
+                RecordingState.RECORDING,
+                RecordingState.PAUSED -> viewModel.finishRecording()
+                RecordingState.CONNECTING,
+                RecordingState.COUNTDOWN -> viewModel.cancelRecording()
+                else -> Unit
             }
         }
     }
 
     BackHandler {
-        GlobalAudioPlayer.stopAndRelease()
-        viewModel.cancelRecording()
-        onNavigateBack()
+        exitRecorder()
     }
 
     Scaffold(
@@ -164,11 +182,7 @@ fun RecorderScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(
-                        onClick = {
-                            GlobalAudioPlayer.stopAndRelease()
-                            viewModel.cancelRecording()
-                            onNavigateBack()
-                        },
+                        onClick = exitRecorder,
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
@@ -183,7 +197,6 @@ fun RecorderScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-
                     Text(
                         text = "Live Recording",
                         fontSize = 18.sp,
@@ -220,7 +233,7 @@ fun RecorderScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Segmented Mode Switcher (Live Captions vs Accurate STT)
+                // Segmented mode switcher for live, cloud batch, or local Whisper transcription.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -231,68 +244,30 @@ fun RecorderScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val isLive = uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (isLive) StitchSurfaceVariant else Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(enabled = uiState.state == RecordingState.IDLE) {
-                                viewModel.setTranscriptionMode(TranscriptionMode.LIVE_STREAMING)
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Subtitles,
-                                contentDescription = null,
-                                tint = if (isLive) StitchTextPrimary else StitchTextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Live Captions",
-                                fontSize = 14.sp,
-                                fontWeight = if (isLive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isLive) StitchTextPrimary else StitchTextSecondary
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (!isLive) StitchSurfaceVariant else Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable(enabled = uiState.state == RecordingState.IDLE) {
-                                viewModel.setTranscriptionMode(TranscriptionMode.ACCURATE_STT)
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.GraphicEq,
-                                contentDescription = null,
-                                tint = if (!isLive) WavelogsAccentOrange else StitchTextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Accurate STT",
-                                fontSize = 14.sp,
-                                fontWeight = if (!isLive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (!isLive) StitchTextPrimary else StitchTextSecondary
-                            )
-                        }
-                    }
+                    RecorderModeOption(
+                        label = "Live",
+                        icon = Icons.Default.Subtitles,
+                        selected = uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING,
+                        enabled = uiState.state == RecordingState.IDLE,
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.setTranscriptionMode(TranscriptionMode.LIVE_STREAMING) }
+                    )
+                    RecorderModeOption(
+                        label = "Accurate STT",
+                        icon = Icons.Default.GraphicEq,
+                        selected = uiState.transcriptionMode == TranscriptionMode.ACCURATE_STT,
+                        enabled = uiState.state == RecordingState.IDLE,
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.setTranscriptionMode(TranscriptionMode.ACCURATE_STT) }
+                    )
+                    RecorderModeOption(
+                        label = "Whisper",
+                        icon = Icons.Default.AutoAwesome,
+                        selected = uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER,
+                        enabled = uiState.state == RecordingState.IDLE,
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.setTranscriptionMode(TranscriptionMode.OFFLINE_WHISPER) }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -330,6 +305,33 @@ fun RecorderScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Language:", fontSize = 12.sp, color = StitchTextSecondary, fontWeight = FontWeight.Bold)
+                    val languages = listOf("auto" to "Auto", "en" to "English (Whisper)", "am" to "Amharic (Addis Scribe)")
+                    languages.forEach { (code, label) ->
+                        val isSelected = uiState.subtitleLanguage == code
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSelected) StitchPurple else StitchSurface,
+                            border = BorderStroke(1.dp, if (isSelected) StitchPurple else StitchCardOutline),
+                            modifier = Modifier.clickable { viewModel.setSubtitleLanguage(code) }
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = if (isSelected) Color.White else StitchTextSecondary,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Centerpiece Elevated Waveform & Timer Card
@@ -345,11 +347,27 @@ fun RecorderScreen(
                             .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Status Pill
+                        // Status Pill (color reflects the current recording state)
+                        val statusAccent = when (uiState.state) {
+                            RecordingState.IDLE -> StitchGreen
+                            RecordingState.RECORDING -> StitchRed
+                            RecordingState.PAUSED,
+                            RecordingState.COUNTDOWN,
+                            RecordingState.CONNECTING -> WavelogsAccentOrange
+                            RecordingState.PROCESSING -> StitchCyan
+                        }
+                        val statusLabel = when (uiState.state) {
+                            RecordingState.IDLE -> "READY"
+                            RecordingState.COUNTDOWN -> "STARTING"
+                            RecordingState.CONNECTING -> "CONNECTING"
+                            RecordingState.RECORDING -> "RECORDING"
+                            RecordingState.PAUSED -> "PAUSED"
+                            RecordingState.PROCESSING -> "SAVING"
+                        }
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = StitchRedContainer,
-                            border = BorderStroke(1.dp, StitchRed.copy(alpha = 0.3f))
+                            color = statusAccent.copy(alpha = if (ThemeManager.isDarkTheme) 0.16f else 0.12f),
+                            border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.35f))
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -359,19 +377,14 @@ fun RecorderScreen(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(StitchRed)
+                                        .background(statusAccent)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = when (uiState.state) {
-                                        RecordingState.PAUSED -> "PAUSED"
-                                        RecordingState.CONNECTING -> "CONNECTING"
-                                        RecordingState.PROCESSING -> "SAVING"
-                                        else -> "RECORDING"
-                                    },
+                                    text = statusLabel,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = StitchRed,
+                                    color = statusAccent,
                                     letterSpacing = 0.5.sp
                                 )
                             }
@@ -393,7 +406,7 @@ fun RecorderScreen(
                         Spacer(modifier = Modifier.height(2.dp))
 
                         Text(
-                            text = "48 kHz · 24-bit Lossless",
+                            text = "48 kHz Â· 24-bit Lossless",
                             fontSize = 12.sp,
                             color = StitchTextSecondary
                         )
@@ -441,7 +454,11 @@ fun RecorderScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = if (uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING) "LIVE TRANSCRIPTION" else "ACCURATE STT MODE",
+                                    text = when (uiState.transcriptionMode) {
+                                        TranscriptionMode.LIVE_STREAMING -> "LIVE TRANSCRIPTION"
+                                        TranscriptionMode.ACCURATE_STT -> "ACCURATE STT MODE"
+                                        TranscriptionMode.OFFLINE_WHISPER -> "OFFLINE WHISPER"
+                                    },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = StitchTextSecondary,
@@ -449,7 +466,11 @@ fun RecorderScreen(
                                 )
                             }
                             Text(
-                                text = "Live",
+                                text = when (uiState.transcriptionMode) {
+                                    TranscriptionMode.LIVE_STREAMING -> "Live"
+                                    TranscriptionMode.ACCURATE_STT -> "Accurate"
+                                    TranscriptionMode.OFFLINE_WHISPER -> "On device"
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = StitchCyan
@@ -458,17 +479,59 @@ fun RecorderScreen(
 
                         Text(
                             text = when {
+                                uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER ->
+                                    if (uiState.offlineWhisperModelInstalled) {
+                                        "${uiState.offlineWhisperModelName} is ready. Audio stays on this device; transcription starts after you save."
+                                    } else {
+                                        "${uiState.offlineWhisperModelName} is not installed. Download a model in Settings > Offline voice models."
+                                    }
                                 uiState.currentCaption.isNotBlank() -> uiState.currentCaption
                                 uiState.liveTranscript.isNotBlank() -> uiState.liveTranscript
                                 uiState.partialTranscript.isNotBlank() -> uiState.partialTranscript
-                                uiState.state == RecordingState.RECORDING -> "Listening for live captions and speech..."
-                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING -> "Listening for live captions and speech..."
+                                uiState.state == RecordingState.PAUSED -> "Recording paused."
+                                uiState.state == RecordingState.RECORDING &&
+                                    uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
+                                        "Listening for live captions and speech..."
+                                uiState.state == RecordingState.RECORDING ->
+                                    "Recording in Accurate STT mode. Transcription will run after you finish."
+                                uiState.transcriptionMode == TranscriptionMode.LIVE_STREAMING ->
+                                    "Tap the microphone to start live captions."
                                 else -> "Multi-pass acoustic model buffers audio locally for maximum punctuation and speaker accuracy."
                             },
                             fontSize = 14.sp,
                             color = StitchTextPrimary,
                             lineHeight = 20.sp
                         )
+
+                        if (uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER &&
+                            !uiState.offlineWhisperModelInstalled &&
+                            uiState.state == RecordingState.IDLE
+                        ) {
+                            OutlinedButton(
+                                onClick = { onNavigate(Screen.OfflineVoiceModels.route) },
+                                modifier = Modifier.testTag("open_offline_voice_models_button"),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(
+                                    text = "Open Offline Voice Models",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = WavelogsAccentOrange
+                                )
+                            }
+                        }
+
+                        if (uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER &&
+                            uiState.state == RecordingState.IDLE &&
+                            uiState.statusMessage.isNotBlank() &&
+                            uiState.statusMessage != "Ready"
+                        ) {
+                            Text(
+                                text = uiState.statusMessage,
+                                fontSize = 12.sp,
+                                color = StitchTextSecondary
+                            )
+                        }
                     }
                 }
 
@@ -494,7 +557,9 @@ fun RecorderScreen(
                     text = when (uiState.state) {
                         RecordingState.IDLE -> "Tap to Start Recording"
                         RecordingState.CONNECTING -> "Connecting..."
-                        RecordingState.RECORDING -> "Listening · Recording Active"
+                        RecordingState.RECORDING -> if (
+                            uiState.transcriptionMode == TranscriptionMode.OFFLINE_WHISPER
+                        ) "Recording Â· Offline Whisper" else "Listening Â· Recording Active"
                         RecordingState.PAUSED -> "Recording Paused"
                         RecordingState.PROCESSING -> "Saving Recording..."
                         RecordingState.COUNTDOWN -> "Starting in ${uiState.countdownRemaining}s..."
@@ -507,7 +572,7 @@ fun RecorderScreen(
                 Spacer(modifier = Modifier.height(3.dp))
 
                 Text(
-                    text = "Tap to pause · Hold or double-tap to stop",
+                    text = "Tap to pause Â· Hold or double-tap to stop",
                     fontSize = 12.sp,
                     color = StitchTextSecondary
                 )
@@ -580,6 +645,46 @@ fun RecorderScreen(
 
                 Spacer(modifier = Modifier.height(40.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun RecorderModeOption(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) StitchSurfaceVariant else Color.Transparent,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 3.dp, vertical = 10.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) WavelogsAccentOrange else StitchTextSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) StitchTextPrimary else StitchTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -751,3 +856,5 @@ private fun JarvisMicButton(
         }
     }
 }
+
+
